@@ -16,6 +16,7 @@ uv sync
 docker compose up -d
 uv run alembic upgrade head
 uv run python -m jobfit.ingest.cli   # fetch from live job boards
+uv run python -m jobfit.ingest.reprocess --dry-run   # re-run on stored postings
 uv run pytest                        # tests (needs the Postgres container)
 ```
 

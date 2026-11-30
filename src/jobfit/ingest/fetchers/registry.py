@@ -1,12 +1,21 @@
 from __future__ import annotations
 
-from jobfit.ingest.fetchers.base import Fetcher
+from collections.abc import Callable
+
+from jobfit.ingest.fetchers.base import Fetcher, RawPosting
 from jobfit.ingest.fetchers.greenhouse import GreenhouseFetcher
 from jobfit.ingest.fetchers.lever import LeverFetcher
 
 FETCHERS: dict[str, type[Fetcher]] = {
     "greenhouse": GreenhouseFetcher,
     "lever": LeverFetcher,
+}
+
+# Reads one job as the ATS's API returned it (and raw_payload keeps it), given
+# the company it belongs to.
+PARSERS: dict[str, Callable[[dict, str], RawPosting]] = {
+    "greenhouse": GreenhouseFetcher.parse,
+    "lever": LeverFetcher.parse,
 }
 
 

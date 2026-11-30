@@ -52,9 +52,15 @@ and Streamlit re-runs on save, so code changes show without a rebuild; rebuild w
 `pyproject.toml`, not torch or the models; keep that group in step with the page's imports.
 Without Docker: `uv run streamlit run src/jobfit/ui/guard_review.py`.
 
-Verdicts are decided once, at ingest, and never recomputed: re-running the CLI skips postings
-already stored. After a guard change, stored verdicts are stale until the data is re-ingested
-(there's no re-scan step yet).
+Re-running the CLI skips postings already stored. After a guard, parser or cleaning change,
+update them without fetching:
+```
+uv run python -m jobfit.ingest.reprocess --dry-run            # report changes, write nothing
+uv run python -m jobfit.ingest.reprocess --stale              # only other models/checks' verdicts
+uv run python -m jobfit.ingest.reprocess --company "Scandit"  # one company
+```
+`--stale` only notices a changed model or set of checks; after a parser or code change,
+reprocess everything.
 
 All of `data/` is gitignored and never published: it can hold real postings' text, which
 isn't ours to publish. Only results are disclosed, in `docs/`.
@@ -238,6 +244,19 @@ DB enum, so adding a status needs no migration. The pipeline only touches the da
 sets `last_seen` on postings still on their board (and clears `closed_at` if one came back),
 and `store.mark_closed_postings` sets `closed_at` on a company's postings missing from its
 board. It never changes `status`, and a board that fails to fetch closes nothing.
+
+**Reprocess** (`jobfit.ingest.reprocess`): parse → normalize → anonymize → guard again from
+`raw_payload`, overwriting the results (no history kept, by the user's decision). It always
+starts from the payload, never the stored text: `InvisibleText` already stripped what it
+flagged there, so a guard run on it would release the posting. Parsing is network-free
+(`PARSERS` in the fetcher registry, `parse_capture` for captures, with `first_seen` as the
+capture time). Each posting is its own transaction: a failure (unreadable payload, empty
+title or description, another job's id, guard crash) is reported and keeps the old result.
+It never changes status, dates, company, ids or payload. Dedup is not re-run (the user's
+decision: a tracked job must not be hidden as a duplicate), but `content_hash` follows the
+corrected title and location. Each guard result stores its `model` ("name@revision", None
+for checks without one); `--stale` compares these and the check names with the current
+guard's.
 
 **Idempotency**: re-running the pipeline against the same postings stores nothing new
 (it only refreshes `last_seen`).

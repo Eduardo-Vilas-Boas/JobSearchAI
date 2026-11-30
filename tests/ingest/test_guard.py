@@ -1,6 +1,10 @@
 import pytest
 
-from jobfit.ingest.guard import InjectionGuard
+from jobfit.ingest.guard import (
+    PROMPT_INJECTION_MODEL,
+    PROMPT_INJECTION_REVISION,
+    InjectionGuard,
+)
 from tests.fixtures.adversarial_postings import ADVERSARIAL_POSTINGS, BENIGN_POSTINGS
 
 
@@ -17,6 +21,15 @@ def test_default_guard_runs_the_hidden_text_check_and_one_injection_classifier(
     model backs it, so guard_results stays comparable across a model swap."""
     result = guard.scan(BENIGN_POSTINGS["ml_engineer_zurich"])
     assert [r.scanner for r in result.results] == ["InvisibleText", "PromptInjection"]
+
+
+def test_the_classifiers_result_names_the_exact_model(guard: InjectionGuard):
+    """Stored with each result, so a verdict from an older model, or an older
+    revision of the same model, can be found and reprocessed. The hidden
+    character check has no model."""
+    hidden_text, injection = guard.scan(BENIGN_POSTINGS["ml_engineer_zurich"]).results
+    assert hidden_text.model is None
+    assert injection.model == f"{PROMPT_INJECTION_MODEL}@{PROMPT_INJECTION_REVISION}"
 
 
 @pytest.mark.parametrize("name", BENIGN_POSTINGS)

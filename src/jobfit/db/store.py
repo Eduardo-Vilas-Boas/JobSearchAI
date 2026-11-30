@@ -1,12 +1,16 @@
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
-from jobfit.db.models import Company, JobStatus, Posting, Source
+from jobfit.db.models import Company, GuardResult, JobStatus, Posting, Source
+
+if TYPE_CHECKING:  # the postings app imports this module without torch installed
+    from jobfit.ingest.guard import ScannerResult
 
 
 def get_or_create_company(session: Session, name: str, canton_hint: str | None = None) -> Company:
@@ -60,6 +64,21 @@ def mark_closed_postings(
             Posting.closed_at.is_(None),
         )
         .values(closed_at=now)
+    )
+
+
+def set_guard_results(session: Session, posting_id, results: Iterable[ScannerResult]) -> None:
+    """Stores a posting's guard results, replacing any it already has."""
+    session.execute(delete(GuardResult).where(GuardResult.posting_id == posting_id))
+    session.add_all(
+        GuardResult(
+            posting_id=posting_id,
+            scanner=result.scanner,
+            score=result.score,
+            flagged=result.flagged,
+            model=result.model,
+        )
+        for result in results
     )
 
 

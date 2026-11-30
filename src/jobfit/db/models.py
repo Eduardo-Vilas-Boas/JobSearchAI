@@ -119,3 +119,6 @@ class GuardResult(Base):
     scanner: Mapped[str]  # e.g. "InvisibleText", "PromptInjection"
     score: Mapped[float]
     flagged: Mapped[bool]
+    # The exact model that gave the score, as "name@revision". None for a check
+    # without a model, or a result stored before models were recorded.
+    model: Mapped[str | None]

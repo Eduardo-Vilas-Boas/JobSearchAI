@@ -9,7 +9,7 @@ from typing import Literal
 from datasketch import MinHash
 
 from jobfit.config import CompanyConfig
-from jobfit.db.models import Company, GuardResult, IngestRun, Posting, Source
+from jobfit.db.models import Company, IngestRun, Posting, Source
 from jobfit.db.session import get_session
 from jobfit.db.store import (
     find_existing_posting,
@@ -17,6 +17,7 @@ from jobfit.db.store import (
     get_or_create_source,
     iter_canonical_postings,
     mark_closed_postings,
+    set_guard_results,
 )
 from jobfit.ingest.anonymize import Anonymizer, get_anonymizer
 from jobfit.ingest.dedup import (
@@ -65,7 +66,7 @@ def run_ingest(
     guard = guard or get_guard()
     anonymizer = anonymizer or get_anonymizer()
     stats = RunStats()
-    blocked = frozenset(_company_key(name) for name in blocked_companies)
+    blocked = frozenset(company_key(name) for name in blocked_companies)
 
     with get_session() as session:
         ingest_run = IngestRun(started_at=datetime.now(UTC))
@@ -120,7 +121,7 @@ def ingest_capture(
     has no board to disappear from, so nothing is ever marked closed.
     Capturing an already stored posting only refreshes its last_seen.
     """
-    if _company_key(raw.company) in {_company_key(name) for name in blocked_companies}:
+    if company_key(raw.company) in {company_key(name) for name in blocked_companies}:
         return CaptureResult(status="blocked", raw=raw)
     guard = guard or get_guard()
     anonymizer = anonymizer or get_anonymizer()
@@ -183,7 +184,7 @@ def _ingest_company(
     company = get_or_create_company(session, company_config.name, company_config.canton_hint)
     source = get_or_create_source(session, company_config.ats)
 
-    kept = [raw for raw in raw_postings if _company_key(raw.company) not in blocked]
+    kept = [raw for raw in raw_postings if company_key(raw.company) not in blocked]
     stats.blocked += len(raw_postings) - len(kept)
     _store_postings(
         session, company, source, kept, ingest_run, canonical_postings, guard, anonymizer, stats
@@ -227,9 +228,7 @@ def _store_postings(
             existing.closed_at = None  # back on the board, if it had left
             stored[raw.external_id] = existing
             continue
-        # PII redacted first, so the guard (and later the LLM) never sees it.
-        redacted = anonymizer.anonymize(posting_text(raw.title, raw.description_html))
-        new_postings.append((raw, guard.scan(redacted)))
+        new_postings.append((raw, clean_and_guard(raw, anonymizer, guard)))
 
     # Duplicates are only looked for within the company, and its template is
     # learned from all of its postings: stored ones and this run's new ones.
@@ -275,15 +274,7 @@ def _store_postings(
         session.add(posting)
         session.flush()
 
-        for scanner_result in guard_result.results:
-            session.add(
-                GuardResult(
-                    posting_id=posting.id,
-                    scanner=scanner_result.scanner,
-                    score=scanner_result.score,
-                    flagged=scanner_result.flagged,
-                )
-            )
+        set_guard_results(session, posting.id, guard_result.results)
 
         stats.stored += 1
         stored[raw.external_id] = posting
@@ -296,7 +287,16 @@ def _store_postings(
     return [stored[raw.external_id] for raw in raw_postings]
 
 
-def _company_key(name: str) -> str:
+def clean_and_guard(
+    raw: RawPosting, anonymizer: Anonymizer, guard: InjectionGuard
+) -> GuardScanResult:
+    """One posting's text, normalized, redacted and scanned: the steps shared
+    by ingesting and reprocessing. `sanitized_text` is the text to store."""
+    # PII redacted first, so the guard (and later the LLM) never sees it.
+    return guard.scan(anonymizer.anonymize(posting_text(raw.title, raw.description_html)))
+
+
+def company_key(name: str) -> str:
     """How company names are matched against the blocklist: case and spacing ignored."""
     return " ".join(name.casefold().split())
 

@@ -58,12 +58,19 @@ class FakeScanner:
     """A guard check with a fixed score, or one that flags only text
     containing `flag_on`.
 
-    A score above 0 means the text is flagged. Records every text it received.
+    A score above 0 means the text is flagged. `model` is the model version a
+    real classifier reports; None for a check that has no model. Records every
+    text it received.
     """
 
     def __init__(
-        self, score: float = -1.0, rewrite: str | None = None, flag_on: str | None = None
+        self,
+        score: float = -1.0,
+        rewrite: str | None = None,
+        flag_on: str | None = None,
+        model: str | None = None,
     ) -> None:
+        self.model = model
         self.score = score
         self.rewrite = rewrite
         self.flag_on = flag_on
@@ -82,8 +89,12 @@ class FakeScanner:
 
 
 def fake_scanner(
-    name: str, score: float = -1.0, rewrite: str | None = None, flag_on: str | None = None
+    name: str,
+    score: float = -1.0,
+    rewrite: str | None = None,
+    flag_on: str | None = None,
+    model: str | None = None,
 ) -> FakeScanner:
     """The guard names each result after type(scanner).__name__, so each fake
     gets its own class name, the way the real checks are named."""
-    return type(name, (FakeScanner,), {})(score, rewrite, flag_on)
+    return type(name, (FakeScanner,), {})(score, rewrite, flag_on, model)

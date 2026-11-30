@@ -30,7 +30,12 @@ import jobfit.config
 
 class Scanner(Protocol):
     """One check. Returns the text for the next check (cleaned or unchanged),
-    whether the text passed, and a score for the review page."""
+    whether the text passed, and a score for the review page.
+
+    `model` is the exact model behind the check, stored with each result so
+    verdicts from an older one can be found; None for a check without a model."""
+
+    model: str | None
 
     def scan(self, prompt: str) -> tuple[str, bool, float]: ...
 
@@ -40,6 +45,7 @@ class InvisibleText:
     the categories LLM Guard's InvisibleText strips. Score 1.0 if any were
     found, 0.0 otherwise."""
 
+    model = None
     _HIDDEN_CATEGORIES = frozenset({"Cf", "Co", "Cn"})
 
     def scan(self, prompt: str) -> tuple[str, bool, float]:
@@ -71,9 +77,10 @@ class PromptInjection:
     def __init__(
         self, model: str = PROMPT_INJECTION_MODEL, revision: str = PROMPT_INJECTION_REVISION
     ) -> None:
+        self.model = f"{model}@{revision}"
         token = jobfit.config.settings.hf_token
         self._tokenizer = AutoTokenizer.from_pretrained(model, revision=revision, token=token)
-        self._model = AutoModelForSequenceClassification.from_pretrained(
+        self._classifier = AutoModelForSequenceClassification.from_pretrained(
             model, revision=revision, token=token
         ).eval()
         # Class 1 is the attack class. The pinned config names the classes only
@@ -94,7 +101,7 @@ class PromptInjection:
         )
         chunks.pop("overflow_to_sample_mapping", None)
         with torch.no_grad():
-            logits = self._model(**chunks).logits
+            logits = self._classifier(**chunks).logits
         attack_probability = logits.softmax(dim=-1)[:, self._attack_label].max().item()
         return prompt, attack_probability <= 0.5, attack_probability
 
@@ -110,6 +117,7 @@ class ScannerResult:
     scanner: str
     score: float
     flagged: bool
+    model: str | None = None
 
 
 @dataclass(frozen=True)
@@ -132,12 +140,22 @@ class InjectionGuard:
         the guard's own logic with fake scanners, without loading any models."""
         self._scanners = scanners if scanners is not None else default_scanners()
 
+    @property
+    def models(self) -> dict[str, str | None]:
+        """Each check's name and the model behind it."""
+        return {type(scanner).__name__: scanner.model for scanner in self._scanners}
+
     def scan(self, text: str) -> GuardScanResult:
         results = []
         for scanner in self._scanners:
             text, is_valid, score = scanner.scan(text)
             results.append(
-                ScannerResult(scanner=type(scanner).__name__, score=score, flagged=not is_valid)
+                ScannerResult(
+                    scanner=type(scanner).__name__,
+                    score=score,
+                    flagged=not is_valid,
+                    model=scanner.model,
+                )
             )
         return GuardScanResult(
             quarantined=any(r.flagged for r in results),

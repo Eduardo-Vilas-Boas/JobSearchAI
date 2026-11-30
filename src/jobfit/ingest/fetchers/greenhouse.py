@@ -23,10 +23,11 @@ class GreenhouseFetcher:
         response = self._client.get(f"{API_BASE}/{board_token}/jobs", params={"content": "true"})
         response.raise_for_status()
         jobs = response.json()["jobs"]
-        return [self._to_raw_posting(job, company) for job in jobs]
+        return [self.parse(job, company) for job in jobs]
 
     @staticmethod
-    def _to_raw_posting(job: dict, company: str) -> RawPosting:
+    def parse(job: dict, company: str) -> RawPosting:
+        """One job as the API returns it. No network, so stored payloads can be re-parsed."""
         posted_at = None
         if job.get("first_published"):
             posted_at = datetime.fromisoformat(job["first_published"])

@@ -23,10 +23,11 @@ class LeverFetcher:
         response = self._client.get(f"{API_BASE}/{board_token}", params={"mode": "json"})
         response.raise_for_status()
         postings = response.json()
-        return [self._to_raw_posting(posting, company) for posting in postings]
+        return [self.parse(posting, company) for posting in postings]
 
     @staticmethod
-    def _to_raw_posting(posting: dict, company: str) -> RawPosting:
+    def parse(posting: dict, company: str) -> RawPosting:
+        """One job as the API returns it. No network, so stored payloads can be re-parsed."""
         posted_at = None
         if posting.get("createdAt"):
             posted_at = datetime.fromtimestamp(posting["createdAt"] / 1000, tz=UTC)

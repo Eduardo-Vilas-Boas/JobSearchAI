@@ -24,10 +24,14 @@ dependencies = [
     "fastapi>=0.165.0",
     "uvicorn>=0.54.0",
     "dateparser>=1.5.1",
+    "dspy>=3.5.0,<4",
+    "langfuse>=5.2,<6",
+    "openinference-instrumentation-dspy>=0.1.58",
+    "python-dotenv>=1.0",
 ]
 
 [dependency-groups]
-# Just what the guard review page needs (src/jobfit/ui), so its Docker image
+# Just what the postings app needs (src/jobfit/ui), so its Docker image
 # doesn't pull torch and the guard's models. Also in `dependencies` above.
 ui = [
     "streamlit>=1.67.0",
@@ -36,6 +40,8 @@ ui = [
     "psycopg[binary]>=3.2",
     "pydantic-settings>=2.5",
     "pyyaml>=6.0",
+    "langfuse>=5.2,<6",
+    "python-dotenv>=1.0",
 ]
 dev = [
     "pre-commit>=4.7.0",

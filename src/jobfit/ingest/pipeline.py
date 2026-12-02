@@ -181,7 +181,7 @@ def _ingest_company(
     raw_postings = fetcher.fetch(company_config.board_token, company_config.name)
     stats.fetched += len(raw_postings)
 
-    company = get_or_create_company(session, company_config.name, company_config.canton_hint)
+    company = get_or_create_company(session, company_config.name)
     source = get_or_create_source(session, company_config.ats)
 
     kept = [raw for raw in raw_postings if company_key(raw.company) not in blocked]

@@ -1,4 +1,4 @@
-# The guard review page (src/jobfit/ui/guard_review.py), for docker compose.
+# The postings app (src/jobfit/ui/app.py), for docker compose.
 # Installs only the `ui` dependency group, not the ingestion pipeline's models.
 FROM python:3.12-slim
 
@@ -12,9 +12,8 @@ ENV UV_LINK_MODE=copy \
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --only-group ui --no-install-project
 
-COPY src ./src
-COPY config ./config
+# src/ and config/ are not copied: docker-compose.yml mounts them.
 
 EXPOSE 8501
-CMD ["uv", "run", "--no-sync", "streamlit", "run", "src/jobfit/ui/guard_review.py", \
+CMD ["uv", "run", "--no-sync", "streamlit", "run", "src/jobfit/ui/app.py", \
      "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true"]

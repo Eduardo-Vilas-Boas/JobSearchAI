@@ -4,23 +4,21 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Section 1 ("Data in") of a larger project: a job-fit ranking system for the Swiss AI job
-market. The full plan, including sections not yet built (LLM extraction, ranking, agents,
-AWS deployment), is in `tmp/Swiss AI Job-Fit Ranker — Project Plan.md` (local only, gitignored) — read
-it for context on where this pipeline fits, but it's large; don't load it by default. Where
-this file and the plan disagree (e.g. the plan says to use LLM Guard), this file reflects
-later decisions; the reasoning is in `docs/`.
+The first two sections of a larger project: a job-fit ranking system for the Swiss AI job
+market. Sections not yet built: ranking, agents, AWS deployment. The reasoning behind
+decisions is in `docs/`.
 
-This stage is deliberately agent-free and LLM-free: a plain, testable pipeline that fetches
-job postings, cleans them, and stores them in Postgres. Applications go to jobs across
-Europe, so postings in any language are normal postings.
+Ingestion (`jobfit.ingest`) is deliberately agent-free and LLM-free: a plain, testable
+pipeline that fetches job postings, cleans them, and stores them in Postgres. Postings in any
+language are normal postings. Extraction (`jobfit.extract`) reads the stored postings with an
+LLM; its notes are in `src/jobfit/extract/CLAUDE.md`.
 
 ## Commands
 
 Setup:
 ```
 uv sync                    # installs deps into .venv (Python 3.12, pinned via .python-version)
-docker compose up -d       # starts local Postgres+pgvector and the guard review page
+docker compose up -d       # starts local Postgres+pgvector and the postings app
 uv run alembic upgrade head
 uv run pre-commit install  # git hook: ruff + the full test suite before every commit
 ```
@@ -36,21 +34,9 @@ chrome://extensions with Developer mode on), on http://127.0.0.1:8765:
 uv run python -m jobfit.ingest.capture.server
 ```
 
-Postings app (`src/jobfit/ui/`): `guard_review.py` is the entry point and only routes, via
-`st.navigation`, to two pages. `postings.py` (at `/`) is one table of stored postings,
-duplicates hidden, with the job status (edited in the table), posted / last seen / closed
-dates, per-check guard scores, the verdict and which checks flagged it, and filters for
-status, verdict and posting date. Clicking a title opens `job.py` (at `/job?id=<posting id>`)
-in a new tab: the posting's details, editable status, dates, guard verdict, other stored
-copies, and its stored text. Streamlit's table can't catch double-clicks or serve
-`/job/<id>` paths, so the title is a link column whose URL carries the title for display
-(`data.job_page_link`). Shared queries are in `data.py`. `docker compose up -d` serves it at
-http://localhost:8501 (`Dockerfile.ui`). `src/` and `config/` are mounted into the container
-and Streamlit re-runs on save, so code changes show without a rebuild; rebuild with
-`docker compose up -d --build ui` only after changing the `ui` dependency group or
-`Dockerfile.ui`. It installs only the `ui` dependency group in
-`pyproject.toml`, not torch or the models; keep that group in step with the page's imports.
-Without Docker: `uv run streamlit run src/jobfit/ui/guard_review.py`.
+Postings app (`src/jobfit/ui/`, Streamlit): browse stored postings, set job statuses, annotate
+postings for extraction. `docker compose up -d` serves it at http://localhost:8501; its notes
+are in `src/jobfit/ui/CLAUDE.md`.
 
 Re-running the CLI skips postings already stored. After a guard, parser or cleaning change,
 update them without fetching:
@@ -105,7 +91,9 @@ must be running to commit. `alembic/versions/` is excluded from ruff (generated 
 Migrations: `uv run alembic revision --autogenerate -m "..."` then `uv run alembic upgrade head`.
 
 Database URL comes from `JOBFIT_DATABASE_URL` in `.env` (see `jobfit.config.Settings`,
-`pydantic-settings` with `env_prefix="JOBFIT_"`). Inside Docker Compose the UI reaches
+`pydantic-settings` with `env_prefix="JOBFIT_"`). `.env.example` lists every variable; the
+API keys are read from the environment by DSPy and Langfuse, not through `Settings`, which
+ignores `.env` keys it doesn't know. Inside Docker Compose the UI reaches
 Postgres as `postgres:5432` instead. Both containers publish on `127.0.0.1` only.
 
 ## Architecture
@@ -266,7 +254,7 @@ Postgres gives no row-order guarantee, and which existing posting "wins" as cano
 new posting matches more than one near-dup candidate would differ between runs.
 
 **Storage**: Postgres + pgvector via Alembic migrations (`companies`, `sources`, `postings`,
-`ingest_runs`, `guard_results`). pgvector is enabled on the dev DB now but not yet used by
+`ingest_runs`, `guard_results`, `extractions`). pgvector is enabled on the dev DB now but not yet used by
 anything in this section — it's reserved for the embeddings work in the ranking section. Raw
 ATS payloads are kept as a JSON column on `Posting` rather than in S3; that's a deliberate
 "local-first" choice for this stage, not a placeholder for one not yet wired up.

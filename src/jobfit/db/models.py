@@ -33,7 +33,6 @@ class Company(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(unique=True)
-    canton_hint: Mapped[str | None]
 
     postings: Mapped[list[Posting]] = relationship(back_populates="company")
 
@@ -122,3 +121,27 @@ class GuardResult(Base):
     # The exact model that gave the score, as "name@revision". None for a check
     # without a model, or a result stored before models were recorded.
     model: Mapped[str | None]
+
+
+class Extraction(Base):
+    """What one model, with one prompt, extracted from a posting."""
+
+    __tablename__ = "extractions"
+    __table_args__ = (
+        UniqueConstraint(
+            "posting_id", "model", "prompt_version", name="uq_extraction_posting_model_prompt"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+
+    posting_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("postings.id"))
+
+    model: Mapped[str]  # e.g. "anthropic/claude-haiku-5-5"
+    prompt_version: Mapped[str]
+    # Of the text the model read: a posting whose text changed is extracted again.
+    text_hash: Mapped[str]
+    data: Mapped[dict] = mapped_column(JSON)  # a JobExtraction
+    extracted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

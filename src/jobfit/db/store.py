@@ -13,10 +13,10 @@ if TYPE_CHECKING:  # the postings app imports this module without torch installe
     from jobfit.ingest.guard import ScannerResult
 
 
-def get_or_create_company(session: Session, name: str, canton_hint: str | None = None) -> Company:
+def get_or_create_company(session: Session, name: str) -> Company:
     company = session.scalar(select(Company).where(Company.name == name))
     if company is None:
-        company = Company(name=name, canton_hint=canton_hint)
+        company = Company(name=name)
         session.add(company)
         session.flush()
     return company

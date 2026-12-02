@@ -7,9 +7,8 @@ stage; the screening protects the later stages that will use one.
 
 ## 1. Data pulling
 
-**Intention:** collect real AI and ML job postings from companies in
-Switzerland, in a form later stages can rank. Applications go to jobs across
-Europe, so postings in any language are normal postings.
+**Intention:** collect real AI and ML job postings from companies, in a form later stages can rank. Postings in any
+language are normal postings.
 
 **Spec changes:**
 - Steps, in order: fetch, convert HTML to text, remove contact details,

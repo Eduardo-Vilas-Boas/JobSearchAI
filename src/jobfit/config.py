@@ -14,7 +14,6 @@ class CompanyConfig(BaseModel):
     name: str
     ats: str
     board_token: str
-    canton_hint: str | None = None
 
 
 def load_companies(path: Path = DEFAULT_COMPANIES_PATH) -> list[CompanyConfig]:
@@ -28,7 +27,9 @@ def load_blocked_companies(path: Path = DEFAULT_COMPANIES_PATH) -> list[str]:
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="JOBFIT_", env_file=".env")
+    # extra="ignore": .env also holds the keys DSPy and Langfuse read from the
+    # environment; without it, any of them would stop every command.
+    model_config = SettingsConfigDict(env_prefix="JOBFIT_", env_file=".env", extra="ignore")
 
     database_url: str = "postgresql+psycopg://jobfit:jobfit@localhost:5432/jobfit"
     raw_storage_dir: Path = REPO_ROOT / "data" / "raw"

@@ -24,9 +24,9 @@ from presidio_analyzer import EntityRecognizer, RecognizerResult
 from presidio_analyzer.predefined_recognizers import EmailRecognizer, PhoneRecognizer
 from presidio_anonymizer import AnonymizerEngine
 
-# Presidio's default phone regions are mostly outside Europe and don't include
-# Switzerland. These are the countries applications go to; numbers written in
-# international form (+41 ...) are matched whatever the region list.
+# Presidio's default phone regions are mostly outside Europe.
+# This list covers the main European countries;
+# numbers written in international form (+41 ...) are matched whatever the region list.
 PHONE_REGIONS = ("CH", "DE", "FR", "IT", "AT", "GB", "NL", "BE", "ES", "IE")
 
 

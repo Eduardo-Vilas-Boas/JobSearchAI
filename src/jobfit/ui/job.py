@@ -83,6 +83,9 @@ with guard_column:
     st.markdown(f"**Guard verdict:** {verdict}{flagged}  \n{scores}")
     st.caption(f"Language: {job.language or 'unknown'}")
 
+if not job.quarantined and job.duplicate_of is None:  # only these are extracted
+    st.markdown(f"[Annotate for extraction](/annotate?id={job.id})")
+
 if job.copies:
     links = ", ".join(f"[{copy.source}]({copy.url})" for copy in job.copies)
     st.markdown(f"**Also posted on:** {links}")

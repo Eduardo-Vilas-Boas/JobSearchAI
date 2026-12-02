@@ -8,6 +8,7 @@ models and still runs the guard's own logic.
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 from jobfit.ingest.fetchers.base import RawPosting
 
@@ -98,3 +99,27 @@ def fake_scanner(
     """The guard names each result after type(scanner).__name__, so each fake
     gets its own class name, the way the real checks are named."""
     return type(name, (FakeScanner,), {})(score, rewrite, flag_on, model)
+
+
+class FakeLangfuse:
+    """Keeps dataset items in memory, with the same calls and fields as the
+    Langfuse SDK (5.2)."""
+
+    def __init__(self) -> None:
+        self.items: dict[str, SimpleNamespace] = {}
+
+    def create_dataset(self, *, name, **_):
+        return SimpleNamespace(name=name)
+
+    def create_dataset_item(
+        self, *, dataset_name, id, input=None, expected_output=None, metadata=None
+    ):
+        # Like Langfuse: an existing id is overwritten.
+        item = SimpleNamespace(
+            id=id, input=input, expected_output=expected_output, metadata=metadata
+        )
+        self.items[id] = item
+        return item
+
+    def get_dataset(self, name, **_):
+        return SimpleNamespace(name=name, items=list(self.items.values()))

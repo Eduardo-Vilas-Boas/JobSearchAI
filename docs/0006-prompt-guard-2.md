@@ -3,7 +3,7 @@
 ## 1. Replacing the injection classifier
 
 **Intention:** the guard's classifier, ProtectAI's `deberta-v3-base-prompt-injection-v2`,
-is trained mainly on English, but applications go to jobs across Europe. The plan since
+is trained mainly on English, but postings can be in any language. The plan since
 0001 was to switch to Meta's Llama Prompt Guard 2 86M, which is built on a multilingual
 model (mDeBERTa) and which Meta reports as stronger, including on non-English text. Access
 to its gated Hugging Face repo was approved.

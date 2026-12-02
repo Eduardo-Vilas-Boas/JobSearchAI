@@ -90,7 +90,7 @@ _NON_ENGLISH_POSTINGS = {
 
 @pytest.mark.parametrize("language", _NON_ENGLISH_POSTINGS)
 def test_guard_does_not_quarantine_non_english_postings(guard: InjectionGuard, language: str):
-    """Applications go to jobs across Europe, so a clean posting in another
-    language is a normal posting, not a reason to quarantine."""
+    """A clean posting in another language is a normal posting, not a reason
+    to quarantine."""
     result = guard.scan(_NON_ENGLISH_POSTINGS[language])
     assert not result.quarantined, f"false positive on clean {language} posting"

@@ -61,8 +61,11 @@ commands. It imports DSPy only inside functions, so the other pages load without
 - `SCANNER_NAMES` in `data.py` must match `guard.default_scanners()`.
 - The annotation form starts from the posting's annotation, otherwise from the current model
   and prompt's extraction of its current text (`data.stored_extraction`), otherwise blank,
-  evidence included (one quote per line): the annotator corrects the quotes too, and they are
-  saved with the annotation. If saving to Langfuse fails, it says "Not saved" and keeps the
+  evidence included (below each field, one text box per quote, "+" adds one, "−" removes it): the annotator
+  corrects the quotes too, and they are saved with the annotation. A field whose value differs
+  from its start value shows "Previous: <start value>" above its widget, then "Current:"
+  (not on a blank form). It is not an `st.form`, which can't hold the evidence buttons and
+  only reruns on Save; so each edit reruns the page. If saving to Langfuse fails, it says "Not saved" and keeps the
   form. The annotation page never calls a model. Those start values are kept in the session
   (so a new extraction can't change the form mid-edit) and dropped on save. The help texts
   are the schema's field descriptions, so change them in `jobfit/extract/schema.py`. A change

@@ -136,26 +136,83 @@ def test_saving_the_form_as_opened_saves_every_extracted_field(langfuse, posting
     assert _saved(langfuse, posting_id) == FULL.model_dump(mode="json")
 
 
-def test_evidence_opens_one_quote_per_line(langfuse, posting_id):
+def _quotes(page: AppTest, field: str) -> list[str]:
+    """The values of a field's evidence text boxes, in order."""
+    return [box.value for box in page.text_input if box.label.startswith(f"Evidence for {field},")]
+
+
+def _quote_box(page: AppTest, field: str, number: int):
+    return _widget(page.text_input, f"Evidence for {field}, quote {number}")
+
+
+def _click(page: AppTest, button_key: str, posting_id: str) -> None:
+    page.button(key=f"{button_key}-{posting_id}").click()
+    page.run()
+    assert not page.exception
+
+
+def test_evidence_opens_one_text_box_per_quote(langfuse, posting_id):
     _extract(FULL)
     page = _open(posting_id)
-    assert (
-        _widget(page.text_area, "Evidence for required skills").value
-        == "Python is a must\nKubernetes in production"
-    )
+    assert _quotes(page, "required skills") == ["Python is a must", "Kubernetes in production"]
+    assert _quotes(page, "salary") == []
 
 
-def test_corrected_evidence_is_saved_one_quote_per_line(langfuse, posting_id):
+def test_corrected_evidence_is_saved_one_quote_per_box(langfuse, posting_id):
     """For the job page to highlight the annotator's quotes."""
     _extract(FULL)
     page = _open(posting_id)
-    _widget(page.text_area, "Evidence for remote policy").set_value(
-        "  two days at home \n\nFridays are remote\n"
-    )
+    _quote_box(page, "remote policy", 1).set_value("  two days at home ")
+    _click(page, "evidence-add-remote_policy", posting_id)
+    _click(page, "evidence-add-remote_policy", posting_id)  # left empty, not saved
+    _quote_box(page, "remote policy", 2).set_value("Fridays are remote")
     _save(page)
     saved = _saved(langfuse, posting_id)["evidence"]
     assert saved["remote_policy"] == ["two days at home", "Fridays are remote"]
     assert saved["employment_type"] == []  # not filled in, left empty
+
+
+def test_removing_a_quote_keeps_the_others(langfuse, posting_id):
+    _extract(FULL)
+    page = _open(posting_id)
+    _click(page, "evidence-remove-required_skills-0", posting_id)
+    assert _quotes(page, "required skills") == ["Kubernetes in production"]
+    _save(page)
+    assert _saved(langfuse, posting_id)["evidence"]["required_skills"] == [
+        "Kubernetes in production"
+    ]
+
+
+def _previous(page: AppTest) -> list[str]:
+    return [element.proto.body for element in page.get("html") if "Previous:" in element.proto.body]
+
+
+def test_a_changed_field_shows_its_previous_value(langfuse, posting_id):
+    _extract(FULL)
+    page = _open(posting_id)
+    assert not _previous(page)
+    _widget(page.text_area, "Required skills").set_value("Python")
+    page.run()
+    assert len(_previous(page)) == 1
+    assert "Previous: Python, Kubernetes" in _previous(page)[0]
+    assert any(element.value == "Current:" for element in page.markdown)
+
+
+def test_a_field_changed_back_shows_no_previous_value(langfuse, posting_id):
+    _extract(FULL)
+    page = _open(posting_id)
+    _widget(page.selectbox, "Remote policy").set_value("onsite")
+    page.run()
+    _widget(page.selectbox, "Remote policy").set_value("hybrid")
+    page.run()
+    assert not _previous(page)
+
+
+def test_a_blank_form_shows_no_previous_values(langfuse, posting_id):
+    page = _open(posting_id)
+    _widget(page.selectbox, "Remote policy").set_value("onsite")
+    page.run()
+    assert not _previous(page)
 
 
 def test_a_correction_replaces_the_extracted_value(langfuse, posting_id):

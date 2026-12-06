@@ -50,4 +50,5 @@ companies:
 # spelling a board uses. Has no effect on the ATS boards above, which only
 # list their own company's jobs; it applies to boards that list several
 # companies' jobs.
-blocked_companies: []
+blocked_companies:
+  - Jobgether # remote-job platform reposting other companies' jobs

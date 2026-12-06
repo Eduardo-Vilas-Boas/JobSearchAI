@@ -3,8 +3,10 @@ the form for the expected extraction on the right. Saved to the Langfuse
 dataset (see jobfit.extract.dataset).
 
 The form starts from the posting's annotation if it has one, otherwise from
-the latest extraction `jobfit.extract.run` stored for its current text, for
-the annotator to correct. No model is called here."""
+the current model and prompt's extraction of its current text (other
+versions are ignored), for the annotator to correct. That includes the
+evidence quotes, one per line, which are saved with the annotation for the
+job page to highlight. No model is called here."""
 
 from __future__ import annotations
 
@@ -22,11 +24,11 @@ from pydantic import ValidationError
 from sqlalchemy import select
 
 from jobfit.config import REPO_ROOT
-from jobfit.db.models import Company, Extraction, Posting
+from jobfit.db.models import Company, Posting
 from jobfit.db.session import get_session
 from jobfit.extract.dataset import DATASET_NAME, assign_splits, save_annotation
-from jobfit.extract.run import text_hash
 from jobfit.extract.schema import (
+    FIELDS,
     EmploymentType,
     JobExtraction,
     LanguageLevel,
@@ -34,6 +36,8 @@ from jobfit.extract.schema import (
     RemotePolicy,
     SalaryPeriod,
 )
+from jobfit.ui.data import current_extractor, stored_extraction
+from jobfit.ui.details import LABELS
 
 load_dotenv(REPO_ROOT / ".env")
 if not (os.environ.get("LANGFUSE_PUBLIC_KEY") and os.environ.get("LANGFUSE_SECRET_KEY")):
@@ -83,21 +87,6 @@ def _help(field: str) -> str | None:
     return JobExtraction.model_fields[field].description
 
 
-def _latest_extraction(posting: Posting) -> dict | None:
-    """The latest stored extraction of the posting's current text, by any
-    model and prompt."""
-    with get_session() as session:
-        return session.scalars(
-            select(Extraction.data)
-            .where(
-                Extraction.posting_id == posting.id,
-                Extraction.text_hash == text_hash(posting.normalized_text),
-            )
-            .order_by(Extraction.extracted_at.desc())
-            .limit(1)
-        ).first()
-
-
 def _table(rows: list[dict], *columns: str) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=list(columns), dtype=object)
 
@@ -138,7 +127,14 @@ with get_session() as session:
     if posting_id in annotated:
         found = annotated[posting_id]["expected"]
     else:
-        found = _latest_extraction(posting)
+        extractor = current_extractor()
+        stored = stored_extraction(
+            posting.id,
+            posting.normalized_text,
+            model=extractor.model,
+            prompt_version=extractor.prompt_version,
+        )
+        found = stored.data if stored else None
 
 # Kept for the session, so the form doesn't change under the annotator if an
 # extraction is stored meanwhile. A JobExtraction, for its defaults.
@@ -243,6 +239,19 @@ with form_column, st.form(f"annotation-{posting_id}"):
         index=_index(SalaryPeriod.__args__, start_salary and start_salary.period),
         key=key("period"),
     )
+    with st.expander("Evidence: the words in the text behind each field"):
+        st.caption(
+            "Copied exactly from the text, so the job page can highlight them. Several "
+            "quotes for one field go on separate lines. Empty if the text doesn't say."
+        )
+        evidence = {
+            name: st.text_area(
+                f"Evidence for {LABELS[name].lower()}",
+                "\n".join(getattr(start.evidence, name)),
+                key=key(f"evidence-{name}"),
+            )
+            for name in FIELDS
+        }
     submitted = st.form_submit_button("Save", type="primary")
 
 if submitted:
@@ -272,18 +281,26 @@ if submitted:
                 "remote_policy": remote,
                 "locations": _rows(locations),
                 "salary": salary,
+                "evidence": {name: _lines(quotes) for name, quotes in evidence.items()},
             }
         )
     except ValidationError as error:
         st.error("\n".join(f"{e['loc']}: {e['msg']}" for e in error.errors()))
         st.stop()
-    save_annotation(
-        _langfuse(),
-        posting_id=posting_id,
-        posting=text,
-        extraction=extraction,
-        split=assign_splits(companies)[posting_id],
-    )
+    try:
+        save_annotation(
+            _langfuse(),
+            posting_id=posting_id,
+            posting=text,
+            extraction=extraction,
+            split=assign_splits(companies)[posting_id],
+        )
+    except Exception as error:  # the form keeps the corrections, to save again
+        st.error(
+            f"Not saved: couldn't reach Langfuse ({type(error).__name__}: {error}). "
+            "Your corrections are still in the form; save again when it's back."
+        )
+        st.stop()
     _annotations.clear()
     st.session_state.pop(f"start-{posting_id}")  # it now starts from the annotation
     st.success("Saved.")

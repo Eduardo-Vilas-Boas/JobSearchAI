@@ -1042,6 +1042,10 @@ dev = [
     { name = "pytest-cov" },
     { name = "ruff" },
 ]
+extract = [
+    { name = "dspy" },
+    { name = "openinference-instrumentation-dspy" },
+]
 ui = [
     { name = "langfuse" },
     { name = "pandas" },
@@ -1087,6 +1091,10 @@ dev = [
     { name = "pytest", specifier = ">=8.3" },
     { name = "pytest-cov", specifier = ">=5.0" },
     { name = "ruff", specifier = ">=0.7" },
+]
+extract = [
+    { name = "dspy", specifier = ">=3.5.0,<4" },
+    { name = "openinference-instrumentation-dspy", specifier = ">=0.1.58" },
 ]
 ui = [
     { name = "langfuse", specifier = ">=5.2,<6" },

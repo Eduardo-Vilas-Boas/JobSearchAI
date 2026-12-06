@@ -10,6 +10,8 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
+from jobfit.extract.run import extract_posting
+from jobfit.extract.schema import JobExtraction
 from jobfit.ingest.fetchers.base import RawPosting
 
 
@@ -121,5 +123,28 @@ class FakeLangfuse:
         self.items[id] = item
         return item
 
+    def flush(self) -> None:
+        """Langfuse sends traces in the background; nothing to send here."""
+
     def get_dataset(self, name, **_):
         return SimpleNamespace(name=name, items=list(self.items.values()))
+
+
+class FakeExtractor:
+    """Stands in for jobfit.extract.auto.AutoExtractor: the current model and
+    prompt are "fake-model" and "v1", and extracting stores a fixed answer
+    without calling a model. `calls` records the postings sent."""
+
+    model = "fake-model"
+    prompt_version = "v1"
+    calls: list[str] = []
+
+    def extract(self, posting_id, text):
+        FakeExtractor.calls.append(str(posting_id))
+        return extract_posting(
+            lambda posting: SimpleNamespace(extraction=JobExtraction(remote_policy="hybrid")),
+            posting_id,
+            text,
+            model=self.model,
+            prompt_version=self.prompt_version,
+        )

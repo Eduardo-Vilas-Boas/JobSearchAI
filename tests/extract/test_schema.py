@@ -20,6 +20,7 @@ def test_everything_can_be_left_not_stated():
     assert blank.remote_policy == "not_stated"
     assert blank.locations == []
     assert blank.salary is None
+    assert blank.evidence.remote_policy == []  # no quote
 
 
 def _salary(**changes) -> dict:
@@ -70,3 +71,18 @@ def test_accepts_every_allowed_value(fields: dict):
 def test_rejects_impossible_values(fields: dict):
     with pytest.raises(ValidationError):
         JobExtraction.model_validate(fields)
+
+
+def test_a_field_can_quote_several_places_in_the_text():
+    extraction = JobExtraction.model_validate(
+        {"evidence": {"required_skills": ["Python is a must", "you will deploy on Kubernetes"]}}
+    )
+    assert extraction.evidence.required_skills == [
+        "Python is a must",
+        "you will deploy on Kubernetes",
+    ]
+
+
+def test_null_evidence_means_no_quote():
+    """Some models answer null for a field they leave empty."""
+    assert JobExtraction.model_validate({"evidence": {"salary": None}}).evidence.salary == []

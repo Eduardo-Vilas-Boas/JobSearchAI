@@ -112,7 +112,7 @@ def test_language_required_instead_of_a_plus_is_wrong():
 
 def test_evidence_quotes_are_not_scored():
     """Two people can quote different, equally good sentences."""
-    predicted = _job(**EXPECTED, evidence={"remote_policy": "Two days in the office"})
+    predicted = _job(**EXPECTED, evidence={"remote_policy": ["Two days in the office"]})
     assert _score(_job(**EXPECTED), predicted).score == 1.0
 
 

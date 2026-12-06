@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from urllib.parse import quote_plus
 
 import pandas as pd
 import streamlit as st
 from sqlalchemy import select
 
-from jobfit.db.models import Company, GuardResult, Posting, Source
+from jobfit.db.models import Company, Extraction, GuardResult, Posting, Source
 from jobfit.db.session import get_session
+from jobfit.extract.run import text_hash
 
 # The current guard's scanners, as in guard.default_scanners(); keep in step
 # with it. PII redaction is a separate step, not shown here. Postings stored
@@ -164,3 +166,49 @@ def status_label(status: str) -> str:
 
 def date_or(value, missing: str) -> str:
     return f"{value:%Y-%m-%d}" if pd.notna(value) else missing
+
+
+@dataclass(frozen=True)
+class StoredExtraction:
+    data: dict  # a JobExtraction
+    model: str
+    prompt_version: str
+    extracted_at: datetime
+
+
+def current_extractor():
+    """The automatic extraction's model and prompt (jobfit.extract.auto), as
+    an AutoExtractor. Built again when the optimized prompt file changes, so
+    a new prompt counts as current without restarting the app. Imports DSPy,
+    only when called."""
+    from jobfit.extract.auto import AUTO_MODEL
+    from jobfit.extract.program import program_path
+
+    path = program_path(AUTO_MODEL)
+    return _extractor(path.stat().st_mtime if path.exists() else None)
+
+
+@st.cache_resource
+def _extractor(program_changed: float | None):  # pylint: disable=unused-argument
+    import jobfit.extract.auto as auto  # read at call time, so tests can replace it
+
+    return auto.AutoExtractor()
+
+
+def stored_extraction(
+    posting_id: uuid.UUID, text: str, *, model: str, prompt_version: str
+) -> StoredExtraction | None:
+    """The posting's extraction by this model and prompt, from its current
+    text. Other versions are ignored: they may not fit the current schema."""
+    with get_session() as session:
+        row = session.scalars(
+            select(Extraction).where(
+                Extraction.posting_id == posting_id,
+                Extraction.model == model,
+                Extraction.prompt_version == prompt_version,
+                Extraction.text_hash == text_hash(text),
+            )
+        ).one_or_none()
+        if row is None:
+            return None
+        return StoredExtraction(row.data, row.model, row.prompt_version, row.extracted_at)

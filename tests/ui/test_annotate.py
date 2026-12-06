@@ -9,7 +9,6 @@ opened and saved.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
@@ -20,11 +19,18 @@ from streamlit.testing.v1 import AppTest
 from jobfit.config import REPO_ROOT, CompanyConfig
 from jobfit.db.models import Extraction, Posting
 from jobfit.db.session import get_session
-from jobfit.extract.run import run_extraction
+from jobfit.extract.run import extract_posting, text_hash
 from jobfit.extract.schema import JobExtraction
 from jobfit.ingest.guard import InjectionGuard
 from jobfit.ingest.pipeline import run_ingest
-from tests.fakes import FakeAnonymizer, FakeFetcher, FakeLangfuse, fake_scanner, raw_posting
+from tests.fakes import (
+    FakeAnonymizer,
+    FakeExtractor,
+    FakeFetcher,
+    FakeLangfuse,
+    fake_scanner,
+    raw_posting,
+)
 
 PAGE = REPO_ROOT / "src" / "jobfit" / "ui" / "annotate.py"
 ACME = CompanyConfig(name="Acme", ats="greenhouse", board_token="acme")
@@ -44,7 +50,10 @@ FULL = JobExtraction.model_validate(
             {"city": None, "country": "Germany"},
         ],
         "salary": {"min": 100000, "max": 120000, "currency": "CHF", "period": "year"},
-        "evidence": {"remote_policy": "two days a week at home"},
+        "evidence": {
+            "remote_policy": ["two days a week at home"],
+            "required_skills": ["Python is a must", "Kubernetes in production"],
+        },
     }
 )
 
@@ -53,6 +62,8 @@ FULL = JobExtraction.model_validate(
 def langfuse(monkeypatch) -> FakeLangfuse:
     client = FakeLangfuse()
     monkeypatch.setattr("langfuse.get_client", lambda: client)
+    # The current model and prompt, whose extractions start the form.
+    monkeypatch.setattr("jobfit.extract.auto.AutoExtractor", FakeExtractor)
     # The page must not load the real keys into the tests' environment.
     monkeypatch.setattr("dotenv.load_dotenv", lambda *args, **kwargs: None)
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "fake")
@@ -75,9 +86,21 @@ def posting_id(clean_db) -> str:
         return str(session.scalars(select(Posting.id)).one())
 
 
-def _extract(extraction: JobExtraction, model: str = "model-a") -> None:
-    run_extraction(
-        lambda posting: SimpleNamespace(extraction=extraction), model=model, prompt_version="v1"
+def _extract(
+    extraction: JobExtraction,
+    model: str = FakeExtractor.model,
+    prompt_version: str = FakeExtractor.prompt_version,
+) -> None:
+    """Stores `extraction` as this model and prompt's result for the posting."""
+    with get_session() as session:
+        posting = session.scalars(select(Posting)).one()
+        posting_id, text = posting.id, posting.normalized_text
+    extract_posting(
+        lambda posting: SimpleNamespace(extraction=extraction),
+        posting_id,
+        text,
+        model=model,
+        prompt_version=prompt_version,
     )
 
 
@@ -110,7 +133,29 @@ def _saved(langfuse: FakeLangfuse, posting_id: str) -> dict:
 def test_saving_the_form_as_opened_saves_every_extracted_field(langfuse, posting_id):
     _extract(FULL)
     _save(_open(posting_id))
-    assert _saved(langfuse, posting_id) == FULL.model_dump(mode="json", exclude={"evidence"})
+    assert _saved(langfuse, posting_id) == FULL.model_dump(mode="json")
+
+
+def test_evidence_opens_one_quote_per_line(langfuse, posting_id):
+    _extract(FULL)
+    page = _open(posting_id)
+    assert (
+        _widget(page.text_area, "Evidence for required skills").value
+        == "Python is a must\nKubernetes in production"
+    )
+
+
+def test_corrected_evidence_is_saved_one_quote_per_line(langfuse, posting_id):
+    """For the job page to highlight the annotator's quotes."""
+    _extract(FULL)
+    page = _open(posting_id)
+    _widget(page.text_area, "Evidence for remote policy").set_value(
+        "  two days at home \n\nFridays are remote\n"
+    )
+    _save(page)
+    saved = _saved(langfuse, posting_id)["evidence"]
+    assert saved["remote_policy"] == ["two days at home", "Fridays are remote"]
+    assert saved["employment_type"] == []  # not filled in, left empty
 
 
 def test_a_correction_replaces_the_extracted_value(langfuse, posting_id):
@@ -139,15 +184,27 @@ def test_extraction_of_an_older_text_is_not_used(langfuse, posting_id):
     assert _remote_policy(_open(posting_id)) is None
 
 
-def test_latest_extraction_is_used(langfuse, posting_id):
-    _extract(JobExtraction(remote_policy="remote"), model="model-a")
-    _extract(JobExtraction(remote_policy="onsite"), model="model-b")
+def test_extraction_by_another_model_is_not_used(langfuse, posting_id):
+    """The form starts from the current model and prompt's extraction only."""
+    _extract(JobExtraction(remote_policy="remote"), model="other-model")
+    assert _remote_policy(_open(posting_id)) is None
+
+
+def test_extraction_from_an_older_prompt_is_not_used(langfuse, posting_id):
+    """Older prompts' results may not fit the current schema (evidence was one
+    string per field): they are ignored, not read."""
     with get_session() as session:
-        for row in session.scalars(select(Extraction)):
-            year = 2026 if row.model == "model-a" else 2025
-            row.extracted_at = datetime(year, 1, 1, tzinfo=UTC)
-        session.commit()
-    assert _remote_policy(_open(posting_id)) == "remote"
+        posting = session.scalars(select(Posting)).one()
+        session.add(
+            Extraction(
+                posting_id=posting.id,
+                model=FakeExtractor.model,
+                prompt_version="v0",
+                text_hash=text_hash(posting.normalized_text),
+                data={"remote_policy": "onsite", "evidence": {"remote_policy": "in the office"}},
+            )
+        )
+    assert _remote_policy(_open(posting_id)) is None
 
 
 def test_annotated_posting_opens_with_its_annotation(langfuse, posting_id):
@@ -161,3 +218,21 @@ def test_annotated_posting_opens_with_its_annotation(langfuse, posting_id):
     reopened = _open(posting_id)
     assert _remote_policy(reopened) == "onsite"
     assert _widget(reopened.text_area, "Required skills").value == "Python"
+
+
+def test_failed_save_shows_an_error_and_keeps_the_corrections(langfuse, posting_id, monkeypatch):
+    """Langfuse unreachable: nothing is saved, the annotator is told, and the
+    corrections are still in the form to save again."""
+
+    def fail(**kwargs):
+        raise ConnectionError("Langfuse is down")
+
+    monkeypatch.setattr(langfuse, "create_dataset_item", fail)
+    _extract(FULL)
+    page = _open(posting_id)
+    _widget(page.selectbox, "Remote policy").set_value("onsite")
+    _save(page)  # an error message, not a crash
+    assert any("not saved" in error.value.lower() for error in page.error)
+    assert not page.success
+    assert _remote_policy(page) == "onsite"
+    assert posting_id not in langfuse.items

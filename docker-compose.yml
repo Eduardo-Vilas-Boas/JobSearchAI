@@ -25,10 +25,14 @@ services:
     environment:
       # Same database as the CLI, reached by service name inside compose.
       JOBFIT_DATABASE_URL: postgresql+psycopg://jobfit:jobfit@postgres:5432/jobfit
-      # For the annotation page; from .env, which compose reads.
+      # From .env, which compose reads. Langfuse: annotations and traces.
+      # Anthropic or Gemini (whichever AUTO_MODEL uses): the job page extracts
+      # postings it opens.
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
       LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       # Re-run the page when a source file changes. Polling, because file
       # events from the host don't reliably reach a container on macOS.
       STREAMLIT_SERVER_RUN_ON_SAVE: "true"
@@ -39,8 +43,37 @@ services:
       # group in pyproject.toml) or Dockerfile.ui changes need `up` again.
       - ./src:/app/src:ro
       - ./config:/app/config:ro
+      # Optimized prompts (jobfit.extract.optimize), so the page uses the
+      # same prompt as the commands. Nothing else from data/.
+      - ./data/programs:/app/data/programs:ro
     ports:
       - "127.0.0.1:8501:8501"  # this machine only, not the local network
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Extracts every posting that has no extraction for the current model,
+  # prompt and text, every 5 minutes; annotated postings are skipped.
+  # `docker compose logs -f extractor` shows each round.
+  extractor:
+    build:
+      context: .
+      dockerfile: Dockerfile.ui
+    pull_policy: build
+    command: ["uv", "run", "--no-sync", "python", "-m", "jobfit.extract.auto"]
+    environment:
+      JOBFIT_DATABASE_URL: postgresql+psycopg://jobfit:jobfit@postgres:5432/jobfit
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./src:/app/src:ro
+      - ./config:/app/config:ro
+      - ./data/programs:/app/data/programs:ro
+    restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy

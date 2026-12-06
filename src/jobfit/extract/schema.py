@@ -6,8 +6,8 @@ same definitions.
 
 Anthropic's structured outputs reject numeric limits ("minimum") and more than
 16 optional-or-null fields per schema. So value checks here are validators,
-which stay out of the JSON schema, and the evidence quotes are plain strings
-where "" means no quote.
+which stay out of the JSON schema, and the evidence quotes are lists, where
+an empty list means no quote.
 """
 
 from __future__ import annotations
@@ -54,22 +54,23 @@ class Salary(_Strict):
 
 class Evidence(_Strict):
     """For each field, the words copied exactly from the posting that support
-    it. Empty if the posting doesn't state the field."""
+    it: one entry per place in the text, since a posting can state a field in
+    several places. Empty if the posting doesn't state the field."""
 
-    leadership: str = ""
-    min_years_experience: str = ""
-    employment_type: str = ""
-    required_skills: str = ""
-    nice_to_have_skills: str = ""
-    languages: str = ""
-    remote_policy: str = ""
-    locations: str = ""
-    salary: str = ""
+    leadership: list[str] = []
+    min_years_experience: list[str] = []
+    employment_type: list[str] = []
+    required_skills: list[str] = []
+    nice_to_have_skills: list[str] = []
+    languages: list[str] = []
+    remote_policy: list[str] = []
+    locations: list[str] = []
+    salary: list[str] = []
 
     @field_validator("*", mode="before")
     @classmethod
     def _null_means_no_quote(cls, value: object) -> object:
-        return "" if value is None else value
+        return [] if value is None else value
 
 
 class JobExtraction(_Strict):

@@ -20,6 +20,9 @@ MODELS = {
     "haiku": "anthropic/claude-haiku-5-5",
     "gemini": "gemini/gemini-3.5-flash-lite",
 }
+# The environment variable holding each provider's API key, by the provider
+# part of a model's name.
+API_KEYS = {"anthropic": "ANTHROPIC_API_KEY", "gemini": "GEMINI_API_KEY"}
 # Rewrites the prompts of both models during optimization.
 PROMPT_WRITER = "anthropic/claude-opus-5-5"
 PROGRAMS_DIR = REPO_ROOT / "data" / "programs"
@@ -30,7 +33,8 @@ class ExtractJob(dspy.Signature):
 
     Use only what the posting states; leave anything it doesn't state at its
     default. For every field you fill in, copy into `evidence` the exact words
-    from the posting that support it."""
+    from the posting that support it, one entry per place in the posting that
+    states it."""
 
     posting: str = dspy.InputField(desc="The posting's title and text.")
     extraction: JobExtraction = dspy.OutputField()

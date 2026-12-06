@@ -18,7 +18,7 @@ LLM; its notes are in `src/jobfit/extract/CLAUDE.md`.
 Setup:
 ```
 uv sync                    # installs deps into .venv (Python 3.12, pinned via .python-version)
-docker compose up -d       # starts local Postgres+pgvector and the postings app
+docker compose up -d       # starts local Postgres+pgvector, the postings app and its worker
 uv run alembic upgrade head
 uv run pre-commit install  # git hook: ruff + the full test suite before every commit
 ```
@@ -34,9 +34,12 @@ chrome://extensions with Developer mode on), on http://127.0.0.1:8765:
 uv run python -m jobfit.ingest.capture.server
 ```
 
-Postings app (`src/jobfit/ui/`, Streamlit): browse stored postings, set job statuses, annotate
-postings for extraction. `docker compose up -d` serves it at http://localhost:8501; its notes
-are in `src/jobfit/ui/CLAUDE.md`.
+Postings app (`src/jobfit/ui/`, Streamlit): browse stored postings, set job statuses, see each
+posting's extracted fields with their evidence, annotate postings for extraction.
+`docker compose up -d` serves it at http://localhost:8501 and starts the `extractor` worker,
+which extracts new postings with Haiku in the background (`docker compose logs -f extractor`;
+`docker compose stop extractor` pauses it, and its model calls); its notes are in
+`src/jobfit/ui/CLAUDE.md`.
 
 Re-running the CLI skips postings already stored. After a guard, parser or cleaning change,
 update them without fetching:
@@ -94,7 +97,8 @@ Database URL comes from `JOBFIT_DATABASE_URL` in `.env` (see `jobfit.config.Sett
 `pydantic-settings` with `env_prefix="JOBFIT_"`). `.env.example` lists every variable; the
 API keys are read from the environment by DSPy and Langfuse, not through `Settings`, which
 ignores `.env` keys it doesn't know. Inside Docker Compose the UI reaches
-Postgres as `postgres:5432` instead. Both containers publish on `127.0.0.1` only.
+Postgres as `postgres:5432` instead. Postgres and the app publish on `127.0.0.1` only; the worker
+publishes no port.
 
 ## Architecture
 

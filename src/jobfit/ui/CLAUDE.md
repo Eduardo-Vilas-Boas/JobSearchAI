@@ -10,9 +10,9 @@ A Streamlit app for one user, on this machine only (http://localhost:8501).
   scores, the verdict and which checks flagged it. Filters for status, verdict and posting
   date. Clicking a title opens the job page in a new tab.
 - `job.py` (at `/job?id=<posting id>`): the posting's details, editable status, dates, guard
-  verdict, other stored copies, the extracted fields, and its stored text with each field's
-  evidence highlighted in that field's colour. The text is hidden behind a toggle that shows it beside the
-  fields; with no extraction the text is always shown.
+  verdict, other stored copies, the extracted fields, and its stored text. The text is hidden
+  behind a toggle that shows it beside the fields; with no extraction the text is always
+  shown.
   The fields are the annotation if there is one; otherwise the page extracts the posting
   with `jobfit.extract.auto` (Haiku) if `run.is_due` says so, and shows the current model and
   prompt's extraction only (older versions may not fit the schema). If the annotations can't
@@ -25,17 +25,16 @@ A Streamlit app for one user, on this machine only (http://localhost:8501).
 - `data.py`: queries and display helpers for the postings and job pages, and the current
   extractor (`current_extractor`) and its stored extraction (`stored_extraction`), used by the
   job and annotation pages.
-- `details.py`: the extracted fields as display rows, with one colour per field.
-- `evidence.py`: finds each evidence quote in the text (ignoring case, spacing and bullets; a
-  quote with "…" or "..." is looked for in parts) and marks it; quotes not found are listed
-  under their field. Tested in `tests/ui/test_evidence.py`.
+- `details.py`: the extracted fields as display rows.
 
 ## Running it
 
 `docker compose up -d` serves it. `src/` and `config/` are mounted into the container and
 Streamlit re-runs on save, so code changes show at once in the app. The `extractor` worker
 is a long-running process that doesn't reload code: after changing `jobfit.extract`, run
-`docker compose restart extractor`. After changing the `ui` or `extract` dependency group or
+`docker compose restart extractor ui`. The app needs it too: its extractor is in
+`st.cache_resource`, which survives the re-run on save, so after a schema change it would
+keep asking for the old prompt's extractions, which the new schema rejects. After changing the `ui` or `extract` dependency group or
 `Dockerfile.ui`, run `docker compose up -d` again: it rebuilds the image
 (`pull_policy: build`).
 Without Docker: `uv run streamlit run src/jobfit/ui/app.py`.
@@ -60,12 +59,11 @@ commands. It imports DSPy only inside functions, so the other pages load without
   column whose URL carries the title for display (`data.job_page_link`).
 - `SCANNER_NAMES` in `data.py` must match `guard.default_scanners()`.
 - The annotation form starts from the posting's annotation, otherwise from the current model
-  and prompt's extraction of its current text (`data.stored_extraction`), otherwise blank,
-  evidence included (below each field, one text box per quote, "+" adds one, "−" removes it): the annotator
-  corrects the quotes too, and they are saved with the annotation. A field whose value differs
+  and prompt's extraction of its current text (`data.stored_extraction`), otherwise blank. Skills
+  are one per line, most important first; reordering them is a change. A field whose value differs
   from its start value shows "Previous: <start value>" above its widget, then "Current:"
-  (not on a blank form). It is not an `st.form`, which can't hold the evidence buttons and
-  only reruns on Save; so each edit reruns the page. If saving to Langfuse fails, it says "Not saved" and keeps the
+  (not on a blank form). It is not an `st.form`, which only reruns on Save; so each edit reruns
+  the page. If saving to Langfuse fails, it says "Not saved" and keeps the
   form. The annotation page never calls a model. Those start values are kept in the session
   (so a new extraction can't change the form mid-edit) and dropped on save. The help texts
   are the schema's field descriptions, so change them in `jobfit/extract/schema.py`. A change

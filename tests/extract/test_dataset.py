@@ -34,7 +34,7 @@ def test_saved_annotation_loads_as_a_question_and_answer(client):
         remote_policy="hybrid",
         languages=[{"language": "German", "level": "plus"}],
         employment_type=["full_time", "part_time"],
-        min_years_experience=3,
+        hard_skills=["Python", "PyTorch"],
     )
     save_annotation(
         client, posting_id="p1", posting="We build ML.", extraction=expected, split="test"

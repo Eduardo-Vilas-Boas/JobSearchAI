@@ -1,7 +1,6 @@
 """One posting in full, at /job?id=<posting id>: its details, status
 (editable), lifecycle dates, guard verdict, other stored copies, the
-extracted fields, and the stored text (after PII redaction and the guard)
-with each field's evidence highlighted.
+extracted fields, and the stored text (after PII redaction and the guard).
 
 The extracted fields are the posting's annotation if it has one. Otherwise
 they are the current model and prompt's extraction, made here and now if the
@@ -11,6 +10,7 @@ shown."""
 
 from __future__ import annotations
 
+import html
 import os
 import uuid
 
@@ -32,8 +32,7 @@ from jobfit.ui.data import (
     status_label,
     stored_extraction,
 )
-from jobfit.ui.details import COLORS, LABELS, details_html
-from jobfit.ui.evidence import Found, find_quotes, highlighted_html
+from jobfit.ui.details import details_html
 
 
 def _posting_id() -> uuid.UUID | None:
@@ -177,12 +176,11 @@ def _extraction() -> tuple[JobExtraction | None, str]:
 
 
 extraction, source = _extraction() if extracted else (None, "")
-found = find_quotes(job.text, extraction.evidence.model_dump()) if extraction else Found()
 # Plain text with its line breaks kept; escaped, so nothing in a posting is
 # rendered as markup.
 text_html = (
     '<div style="white-space: pre-wrap; line-height: 1.6; max-width: 80ch">'
-    f"{highlighted_html(job.text, found.spans, COLORS, LABELS)}</div>"
+    f"{html.escape(job.text)}</div>"
 )
 
 st.divider()
@@ -198,9 +196,8 @@ if extraction is not None:
         fields_column, text_column = st.container(), None
     with fields_column:
         st.subheader("Extracted details")
-        hint = " Point at a highlight in the text to see its field." if show_text else ""
-        st.caption(f"{source}.{hint}")
-        st.html(details_html(extraction, found.missing))
+        st.caption(f"{source}.")
+        st.html(details_html(extraction))
     if text_column is not None:
         with text_column:
             st.caption("Stored text, after PII redaction and the guard")

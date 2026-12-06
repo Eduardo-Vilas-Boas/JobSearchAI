@@ -6,7 +6,7 @@ A job-fit ranking system for the Swiss AI job market. This repository holds its 
 stages. "Data in" is a plain, testable pipeline that fetches job postings from public ATS job boards
 (Greenhouse, Lever) and LinkedIn captures, cleans them, redacts contact details, screens them
 for prompt injection, removes duplicates and stores them in Postgres. "Extraction" turns each posting into structured
-fields (leadership, skills, languages, salary and so on) with an LLM.
+fields (hard and soft skills, languages, salary and so on) with an LLM.
 
 The reasoning behind each decision is logged in [`docs/`](docs/).
 

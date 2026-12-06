@@ -35,7 +35,7 @@ uv run python -m jobfit.ingest.capture.server
 ```
 
 Postings app (`src/jobfit/ui/`, Streamlit): browse stored postings, set job statuses, see each
-posting's extracted fields with their evidence, annotate postings for extraction.
+posting's extracted fields, annotate postings for extraction.
 `docker compose up -d` serves it at http://localhost:8501 and starts the `extractor` worker,
 which extracts new postings with Haiku in the background (`docker compose logs -f extractor`;
 `docker compose stop extractor` pauses it, and its model calls); its notes are in

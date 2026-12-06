@@ -30,9 +30,6 @@ from tests.fakes import (
 
 PAGE = REPO_ROOT / "src" / "jobfit" / "ui" / "job.py"
 ACME = CompanyConfig(name="Acme", ats="greenhouse", board_token="acme")
-# Stored by an older prompt, when each field's evidence was one string: the
-# current schema can't read it, and doesn't have to.
-OLD_PROMPT_DATA = {"remote_policy": "onsite", "evidence": {"remote_policy": "in the office"}}
 
 
 @pytest.fixture
@@ -81,7 +78,7 @@ def _store_old_extraction(posting: Posting) -> None:
                 model=FakeExtractor.model,
                 prompt_version="v0",
                 text_hash=text_hash(posting.normalized_text),
-                data=OLD_PROMPT_DATA,
+                data=JobExtraction(remote_policy="onsite").model_dump(mode="json"),
             )
         )
 

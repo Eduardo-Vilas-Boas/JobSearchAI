@@ -4,10 +4,9 @@ dataset (see jobfit.extract.dataset).
 
 The form starts from the posting's annotation if it has one, otherwise from
 the current model and prompt's extraction of its current text (other
-versions are ignored), for the annotator to correct. That includes the
-evidence quotes, one text box each, which are saved with the annotation for
-the job page to highlight. A field the annotator changed shows its start
-value above it ("Previous:"). No model is called here."""
+versions are ignored), for the annotator to correct. A field the annotator
+changed shows its start value above it ("Previous:"). No model is called
+here."""
 
 from __future__ import annotations
 
@@ -29,16 +28,13 @@ from jobfit.db.models import Company, Posting
 from jobfit.db.session import get_session
 from jobfit.extract.dataset import DATASET_NAME, assign_splits, save_annotation
 from jobfit.extract.schema import (
-    FIELDS,
     EmploymentType,
     JobExtraction,
     LanguageLevel,
-    Leadership,
     RemotePolicy,
     SalaryPeriod,
 )
 from jobfit.ui.data import current_extractor, stored_extraction
-from jobfit.ui.details import LABELS
 
 load_dotenv(REPO_ROOT / ".env")
 if not (os.environ.get("LANGFUSE_PUBLIC_KEY") and os.environ.get("LANGFUSE_SECRET_KEY")):
@@ -183,74 +179,9 @@ def _value(value: object) -> str:
     return "(empty)" if value is None or value == "" else str(value)
 
 
-def _evidence(name: str) -> list[str]:
-    """One text box per quote, each with a "−" button, and a "+" to add one.
-    Rows have ids, so removing one doesn't move the others' text."""
-    rows_key = key(f"evidence-rows-{name}")
-    if rows_key not in st.session_state:
-        st.session_state[rows_key] = list(range(len(getattr(start.evidence, name))))
-        st.session_state[key(f"evidence-next-{name}")] = len(st.session_state[rows_key])
-    rows = st.session_state[rows_key]
-    starts = getattr(start.evidence, name)
-
-    def add() -> None:
-        next_key = key(f"evidence-next-{name}")
-        rows.append(st.session_state[next_key])
-        st.session_state[next_key] += 1
-
-    st.caption(
-        f"Evidence for {LABELS[name].lower()}",
-        help="Copied exactly from the text, so the job page can highlight it. One box per "
-        "place in the text; none if the text doesn't say.",
-    )
-    slot = st.container()
-    quotes = []
-    for row in rows:
-        text_box, remove = st.columns([12, 1], vertical_alignment="center")
-        quotes.append(
-            text_box.text_input(
-                f"Evidence for {LABELS[name].lower()}, quote {row + 1}",
-                starts[row] if row < len(starts) else "",
-                label_visibility="collapsed",
-                key=key(f"evidence-{name}-{row}"),
-            )
-        )
-        remove.button(
-            "−", key=key(f"evidence-remove-{name}-{row}"), on_click=rows.remove, args=(row,)
-        )
-    st.button("+", key=key(f"evidence-add-{name}"), on_click=add)
-    kept = [quote.strip() for quote in quotes if quote.strip()]
-    _changed(slot, starts, kept, " · ".join(f'"{quote}"' for quote in starts) or "(empty)")
-    return kept
-
-
-# Not an st.form: a form can't hold the evidence's buttons, and only reruns on
-# Save, so it couldn't show which fields were changed.
+# Not an st.form: a form only reruns on Save, so it couldn't show which fields
+# were changed.
 with form_column:
-    evidence: dict[str, list[str]] = {}
-    slot = _field("Leadership (empty for an individual contributor)", _help("leadership"))
-    leadership = st.multiselect(
-        "Leadership",
-        Leadership.__args__,
-        default=start.leadership,
-        label_visibility="collapsed",
-        key=key("leadership"),
-    )
-    _changed(slot, sorted(start.leadership), sorted(leadership), _list(start.leadership))
-    evidence["leadership"] = _evidence("leadership")
-
-    slot = _field("Minimum years of experience", _help("min_years_experience"))
-    years = st.number_input(
-        "Minimum years of experience",
-        min_value=0,
-        value=start.min_years_experience,
-        step=1,
-        label_visibility="collapsed",
-        key=key("years"),
-    )
-    _changed(slot, start.min_years_experience, years, _value(start.min_years_experience))
-    evidence["min_years_experience"] = _evidence("min_years_experience")
-
     slot = _field("Employment type", _help("employment_type"))
     employment = st.multiselect(
         "Employment type",
@@ -260,27 +191,24 @@ with form_column:
         key=key("employment"),
     )
     _changed(slot, sorted(start.employment_type), sorted(employment), _list(start.employment_type))
-    evidence["employment_type"] = _evidence("employment_type")
 
-    slot = _field("Required skills, one per line", _help("required_skills"))
-    required = st.text_area(
-        "Required skills",
-        "\n".join(start.required_skills),
+    slot = _field("Hard skills, most important first, one per line", _help("hard_skills"))
+    hard = st.text_area(
+        "Hard skills",
+        "\n".join(start.hard_skills),
         label_visibility="collapsed",
-        key=key("required"),
+        key=key("hard"),
     )
-    _changed(slot, start.required_skills, _lines(required), _list(start.required_skills))
-    evidence["required_skills"] = _evidence("required_skills")
+    _changed(slot, start.hard_skills, _lines(hard), _list(start.hard_skills))
 
-    slot = _field("Nice-to-have skills, one per line", _help("nice_to_have_skills"))
-    nice = st.text_area(
-        "Nice-to-have skills",
-        "\n".join(start.nice_to_have_skills),
+    slot = _field("Soft skills, most important first, one per line", _help("soft_skills"))
+    soft = st.text_area(
+        "Soft skills",
+        "\n".join(start.soft_skills),
         label_visibility="collapsed",
-        key=key("nice"),
+        key=key("soft"),
     )
-    _changed(slot, start.nice_to_have_skills, _lines(nice), _list(start.nice_to_have_skills))
-    evidence["nice_to_have_skills"] = _evidence("nice_to_have_skills")
+    _changed(slot, start.soft_skills, _lines(soft), _list(start.soft_skills))
 
     start_languages = [item.model_dump() for item in start.languages]
     slot = _field("Languages", _help("languages"))
@@ -302,7 +230,6 @@ with form_column:
         _rows(languages),
         _list([f"{item.language} ({item.level})" for item in start.languages]),
     )
-    evidence["languages"] = _evidence("languages")
 
     # Blank when there is nothing to start from: "not_stated" must be chosen.
     start_remote = start.remote_policy if found else None
@@ -315,7 +242,6 @@ with form_column:
         key=key("remote"),
     )
     _changed(slot, start_remote, remote, _value(start_remote))
-    evidence["remote_policy"] = _evidence("remote_policy")
 
     start_locations = [item.model_dump() for item in start.locations]
     slot = _field("Locations", _help("locations"))
@@ -335,7 +261,6 @@ with form_column:
         _rows(locations),
         _list([", ".join(filter(None, (item.city, item.country))) for item in start.locations]),
     )
-    evidence["locations"] = _evidence("locations")
 
     st.markdown("**Salary**", help=_help("salary"))
     start_min = start_salary and start_salary.min
@@ -374,9 +299,7 @@ with form_column:
         key=key("period"),
     )
     _changed(slot, start_period, period, _value(start_period))
-    evidence["salary"] = _evidence("salary")
 
-    assert set(evidence) == set(FIELDS), "every field needs its evidence boxes"
     submitted = st.button("Save", type="primary", key=key("save"))
 
 if submitted:
@@ -397,16 +320,13 @@ if submitted:
     try:
         extraction = JobExtraction.model_validate(
             {
-                "leadership": leadership,
-                "min_years_experience": years,
                 "employment_type": employment,
-                "required_skills": _lines(required),
-                "nice_to_have_skills": _lines(nice),
+                "hard_skills": _lines(hard),
+                "soft_skills": _lines(soft),
                 "languages": _rows(languages),
                 "remote_policy": remote,
                 "locations": _rows(locations),
                 "salary": salary,
-                "evidence": evidence,
             }
         )
     except ValidationError as error:

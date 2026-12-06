@@ -5,13 +5,13 @@ if a provider is down, its postings fail and the next run tries them again.
 
 - `schema.py`: the fields. Their descriptions are part of the prompt **and** the help text on
   the annotation page. Anthropic's structured outputs reject numeric limits and more than 16
-  nullable fields, so use validators (not `ge=`) and avoid adding `| None` fields. Evidence
-  is a list of quotes per field, one per place in the text that states it.
-- `metric.py`: `extraction_metric`, the plain average over nine fields. Exact match for single
-  values, F1 for lists. No skill aliases, by the user's decision: the model has to write a
+  nullable fields, so use validators (not `ge=`) and avoid adding `| None` fields. Hard and
+  soft skills are listed most important first (`_IMPORTANCE`, in both descriptions); no
+  evidence quotes, by the user's decision.
+- `metric.py`: `extraction_metric`, the plain average over the seven fields. Exact match for
+  single values, F1 for lists (so the skills' order isn't scored). No skill aliases, by the user's decision: the model has to write a
   skill's common full name, and annotations must too.
-- `dataset.py`: annotations in a Langfuse dataset (the source of truth), saved with their
-  evidence (not scored). Split by a hash of the company's name, 1 in 4 train, 1 in 4
+- `dataset.py`: annotations in a Langfuse dataset (the source of truth). Split by a hash of the company's name, 1 in 4 train, 1 in 4
   validation, the rest test, so a company is never in two splits and adding postings moves
   none. Freeze a set by its time: `load_examples(version=...)`. Must not import DSPy at module
   level, so the app's pages that only read or save annotations load without it.

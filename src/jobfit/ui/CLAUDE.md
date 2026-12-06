@@ -11,7 +11,8 @@ A Streamlit app for one user, on this machine only (http://localhost:8501).
   date. Clicking a title opens the job page in a new tab.
 - `job.py` (at `/job?id=<posting id>`): the posting's details, editable status, dates, guard
   verdict, other stored copies, the extracted fields, and its stored text with each field's
-  evidence highlighted in that field's colour. A toggle puts fields and text side by side.
+  evidence highlighted in that field's colour. The text is hidden behind a toggle that shows it beside the
+  fields; with no extraction the text is always shown.
   The fields are the annotation if there is one; otherwise the page extracts the posting
   with `jobfit.extract.auto` (Haiku) if `run.is_due` says so, and shows the current model and
   prompt's extraction only (older versions may not fit the schema). If the annotations can't

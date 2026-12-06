@@ -186,23 +186,25 @@ text_html = (
 )
 
 st.divider()
-side_by_side = st.toggle(
-    "Show the extracted fields and the text side by side",
-    key="side_by_side",
+show_text = st.toggle(
+    "Show the text beside the extracted fields",
+    key="show_text",
     disabled=extraction is None,
 )
 if extraction is not None:
-    if side_by_side:
+    if show_text:
         fields_column, text_column = st.columns([2, 3])
     else:
-        fields_column = text_column = st.container()
+        fields_column, text_column = st.container(), None
     with fields_column:
         st.subheader("Extracted details")
-        st.caption(f"{source}. Point at a highlight in the text to see its field.")
+        hint = " Point at a highlight in the text to see its field." if show_text else ""
+        st.caption(f"{source}.{hint}")
         st.html(details_html(extraction, found.missing))
-    with text_column:
-        st.caption("Stored text, after PII redaction and the guard")
-        st.html(text_html)
+    if text_column is not None:
+        with text_column:
+            st.caption("Stored text, after PII redaction and the guard")
+            st.html(text_html)
 else:
     if source:
         st.caption(source)

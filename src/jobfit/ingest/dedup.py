@@ -75,7 +75,7 @@ def body_signature(text: str, boilerplate: frozenset[str]) -> MinHash | None:
     return minhash
 
 
-def is_near_duplicate(
+def is_near_duplicate(  # noqa: PLR0913, PLR0917 (predates the rule)
     title_a: str,
     signature_a: MinHash | None,
     title_b: str,

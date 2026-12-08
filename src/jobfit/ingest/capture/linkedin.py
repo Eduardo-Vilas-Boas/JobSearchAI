@@ -84,9 +84,8 @@ def _title_link(soup: BeautifulSoup, job_id: str | None, description: Tag | None
     links = description.find_all_previous("a", href=_VIEW_PATH) if description else []
     links = links or reversed(soup.find_all("a", href=_VIEW_PATH))
     for link in links:
-        if job_id is None or _VIEW_PATH.search(link["href"]).group(1) == job_id:
-            if _text(link):
-                return link
+        if (job_id is None or _VIEW_PATH.search(link["href"]).group(1) == job_id) and _text(link):
+            return link
     return None
 
 

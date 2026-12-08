@@ -163,7 +163,7 @@ def _finish_run(ingest_run: IngestRun, stats: RunStats) -> None:
     ingest_run.quarantined_count = stats.quarantined
 
 
-def _ingest_company(
+def _ingest_company(  # noqa: PLR0913, PLR0917 (predates the rule)
     session,
     company_config: CompanyConfig,
     ingest_run: IngestRun,
@@ -174,10 +174,7 @@ def _ingest_company(
     blocked: frozenset[str],
     stats: RunStats,
 ) -> None:
-    if fetchers is None:
-        fetcher = get_fetcher(company_config.ats)
-    else:
-        fetcher = fetchers[company_config.ats]
+    fetcher = get_fetcher(company_config.ats) if fetchers is None else fetchers[company_config.ats]
     raw_postings = fetcher.fetch(company_config.board_token, company_config.name)
     stats.fetched += len(raw_postings)
 
@@ -201,7 +198,7 @@ def _ingest_company(
     )
 
 
-def _store_postings(
+def _store_postings(  # noqa: PLR0913, PLR0917 (predates the rule)
     session,
     company: Company,
     source: Source,
@@ -301,7 +298,7 @@ def company_key(name: str) -> str:
     return " ".join(name.casefold().split())
 
 
-def _find_duplicate(
+def _find_duplicate(  # noqa: PLR0913, PLR0917 (predates the rule)
     title: str,
     hash_key: str,
     signature: MinHash | None,

@@ -15,7 +15,7 @@ from jobfit.extract.schema import JobExtraction
 from jobfit.ingest.fetchers.base import RawPosting
 
 
-def raw_posting(
+def raw_posting(  # noqa: PLR0913, PLR0917 (predates the rule)
     external_id: str,
     title: str = "Machine Learning Engineer",
     company: str = "Acme",

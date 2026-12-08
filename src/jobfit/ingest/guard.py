@@ -72,6 +72,7 @@ class PromptInjection:
     own top label is the attack label (its default decision, no threshold)."""
 
     _MAX_TOKENS = 512
+    _ATTACK_THRESHOLD = 0.5  # the model's own top label for two classes
     _OVERLAP_TOKENS = 64  # so an attack split across a chunk border is still seen whole
 
     def __init__(
@@ -103,7 +104,7 @@ class PromptInjection:
         with torch.no_grad():
             logits = self._classifier(**chunks).logits
         attack_probability = logits.softmax(dim=-1)[:, self._attack_label].max().item()
-        return prompt, attack_probability <= 0.5, attack_probability
+        return prompt, attack_probability <= self._ATTACK_THRESHOLD, attack_probability
 
 
 def default_scanners() -> list[Scanner]:

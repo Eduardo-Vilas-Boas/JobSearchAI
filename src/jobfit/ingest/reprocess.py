@@ -68,7 +68,7 @@ class BadParse(ValueError):
     """The payload was read, but not into a usable version of this posting."""
 
 
-def reprocess(
+def reprocess(  # noqa: PLR0913, PLR0917 (predates the rule)
     guard: InjectionGuard | None = None,
     anonymizer: Anonymizer | None = None,
     company: str | None = None,
@@ -134,7 +134,7 @@ def _select_postings(
     return [i for i in posting_ids if judged_by[i] != stale_for.models]
 
 
-def _reprocess_posting(
+def _reprocess_posting(  # noqa: PLR0913, PLR0917 (predates the rule)
     session: Session,
     posting_id: uuid.UUID,
     ref: PostingRef,

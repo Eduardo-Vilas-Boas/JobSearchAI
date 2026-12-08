@@ -70,7 +70,14 @@ target-version = "py312"
 extend-exclude = ["alembic/versions"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
+select = ["E", "F", "I", "UP", "B", "SIM", "C90", "RET", "PIE", "ERA", "PL"]
+# Imports inside functions are deliberate: heavy libraries (dspy, langfuse) load only when
+# used, and some modules are looked up at call time so tests can replace them.
+ignore = ["PLC0415"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests compare against literal expected values.
+"tests/**" = ["PLR2004"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

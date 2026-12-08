@@ -25,6 +25,13 @@ repos:
         entry: uv run ruff format --check --force-exclude
         language: system
         types: [python]
+      # The whole repo, not just staged files: a changed signature can break other files.
+      - id: ty
+        name: ty check
+        entry: uv run ty check
+        language: system
+        types: [python]
+        pass_filenames: false
       - id: pytest
         name: pytest (full suite, live tests excluded)
         entry: uv run pytest -q

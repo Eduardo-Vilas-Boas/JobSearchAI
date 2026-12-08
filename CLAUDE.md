@@ -86,8 +86,10 @@ and `test_locations.py`.
 
 Lint/format: `uv run ruff check .` / `uv run ruff format .`. A `PostToolUse` hook
 (`.claude/settings.json`) also auto-runs ruff via `uvx` after every `Write`/`Edit`
-on a `.py` file — if a diff looks reformatted beyond what you changed, that's why.
-`.pre-commit-config.yaml` runs `ruff check`, `ruff format --check` and the full test suite
+on a `.py` file — if a diff looks reformatted beyond what you changed, that's why — then
+type-checks that file with ty (`uv run ty check`) and reports its errors back to fix.
+`.pre-commit-config.yaml` runs `ruff check`, `ruff format --check`, `ty check` on the whole
+repo and the full test suite
 (live tests excluded) before every commit, and aborts the commit if any fails, so Postgres
 must be running to commit. `alembic/versions/` is excluded from ruff (generated code).
 

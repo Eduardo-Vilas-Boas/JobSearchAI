@@ -12,6 +12,7 @@ dist/
 .mypy_cache/
 .coverage
 .coverage.*
+coverage.json
 htmlcov/
 
 # Secrets and local config

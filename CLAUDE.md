@@ -269,15 +269,33 @@ ATS payloads are kept as a JSON column on `Posting` rather than in S3; that's a 
 `src/jobfit/ingest/anonymize.py`). Shared fixtures (`tests/fixtures/`) stay flat since they're
 used across multiple modules' tests, not tied to one.
 
+Test each behaviour once, at the lowest level where it can be tested. Before adding a test,
+check whether an existing one already covers the behaviour. To see which tests run a line:
+```
+uv run pytest -q --cov=jobfit --cov-context=test --cov-report= && uv run coverage json --show-contexts
+```
+then read the line's entry under `files.<path>.contexts` in `coverage.json`.
+
+## Commits
+
+Never commit or push: the user does both, after validating all code. Leave changes in the
+working tree and say what's ready for review.
+
+One behaviour per commit, under ~300 changed lines. If a change grows past that, stop and
+propose a split before writing more. Pre-commit refuses a staged diff over 400 changed lines
+(`uv.lock`, `docs/` and `alembic/versions/` don't count). Prefer what's already in the
+codebase, the standard library or an installed dependency over new code.
+
 ## Development log (`docs/`)
 
 This is a portfolio project, so the reasoning behind it matters as much as the code.
 `docs/` holds a numbered log of what was discussed, found and decided, written so the
 user can explain the project later (interviews, write-ups). It is not code documentation.
 
-**One entry per iteration:** everything between two commits, or one AI/data task (an
-eval, a tuning run, a model or threshold decision). Draft it at the end of the iteration
-and show it to the user for review before it's committed; don't wait to be asked.
+**One entry per iteration:** everything on one branch, written when it's ready to merge, or
+one AI/data task (an eval, a tuning run, a model or threshold decision). Draft it at the end
+of the iteration and show it to the user for review before it's committed; don't wait to be
+asked.
 
 **File naming:** `docs/NNNN-short-slug.md`, four digits, in order (`0001-guard-eval.md`).
 Never renumber.

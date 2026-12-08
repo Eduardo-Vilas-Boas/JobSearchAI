@@ -145,6 +145,7 @@ def _annotated() -> dict[str, dict] | None:
 def _extraction() -> tuple[JobExtraction | None, str]:
     """The fields to show, and where they come from: the annotation, else the
     current model and prompt's extraction, made now if the posting is due."""
+    assert job is not None  # the page stops before this when there's no job
     _start_tracing()
     annotated = _annotated()
     if annotated is not None and str(job.id) in annotated:

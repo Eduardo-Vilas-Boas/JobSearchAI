@@ -43,8 +43,12 @@ class Extractor(Protocol):
     the model and prompt, and `extract`, which sets up the model itself on
     each call (so it works in any thread) and stores the result."""
 
-    model: str
-    prompt_version: str
+    # Properties, so a class may provide them read-only (AutoExtractor computes them).
+    @property
+    def model(self) -> str: ...
+
+    @property
+    def prompt_version(self) -> str: ...
 
     def extract(self, posting_id: uuid.UUID, text: str) -> JobExtraction: ...
 

@@ -9,23 +9,25 @@ from collections.abc import Hashable
 from typing import Any
 
 import dspy
+from dspy.teleprompt.gepa.gepa_utils import ScoreWithFeedback
 from pydantic import BaseModel
 
 from jobfit.extract.schema import FIELDS, JobExtraction
 
 
-def extraction_metric(
-    example: dspy.Example,
-    prediction: dspy.Prediction,
-    trace=None,  # this and the next two: passed by DSPy's optimizers
+def extraction_metric(  # noqa: PLR0913, PLR0917 (GEPA's metric protocol)
+    gold: dspy.Example,  # gold/pred: the names in GEPA's metric protocol
+    pred: dspy.Prediction,
+    trace=None,  # this and the rest: passed by DSPy's optimizers, unused
     pred_name=None,
     pred_trace=None,
-) -> dspy.Prediction:
+    program_trace=None,
+) -> ScoreWithFeedback:
     """score: the plain average over the fields.
     objective_scores: each field's score (GEPA reads it under this name).
     feedback: the fields that were wrong, for the optimizer."""
-    expected: JobExtraction = example.extraction
-    predicted: JobExtraction = prediction.extraction
+    expected: JobExtraction = gold.extraction
+    predicted: JobExtraction = pred.extraction
     scores = {}
     feedback = []
     for field in FIELDS:
@@ -33,7 +35,7 @@ def extraction_metric(
         scores[field] = _field_score(wanted, got)
         if scores[field] < 1.0:
             feedback.append(f"{field}: expected {_show(wanted)}, got {_show(got)}")
-    return dspy.Prediction(
+    return ScoreWithFeedback(
         score=sum(scores.values()) / len(scores),
         objective_scores=scores,
         feedback="\n".join(feedback) or "Every field is right.",

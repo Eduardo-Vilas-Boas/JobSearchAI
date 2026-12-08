@@ -49,6 +49,7 @@ def main() -> None:
     optimized.save(path)
     langfuse.create_prompt(name=f"job-extraction-{args.model}", prompt=path.read_text())
     langfuse.flush()
+    assert isinstance(optimized, dspy.Predict)  # GEPA returns a copy of the Predict it was given
     print(f"Saved {path} (prompt version {programs.prompt_version(optimized)})")
 
 

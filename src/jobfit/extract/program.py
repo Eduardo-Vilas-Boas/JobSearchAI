@@ -65,6 +65,7 @@ def load_program(model: str) -> dspy.Predict:
 def prompt_version(program: dspy.Predict) -> str:
     """Changes when the instructions, the examples in the prompt or the schema
     change. Stored with every extraction."""
+    assert program.signature is not None  # Predict always sets it
     content = json.dumps(
         [
             program.signature.instructions,

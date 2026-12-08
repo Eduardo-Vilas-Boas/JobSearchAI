@@ -120,6 +120,7 @@ if posting_id in annotated:
 
 with get_session() as session:
     posting = session.get(Posting, uuid.UUID(posting_id))
+    assert posting is not None  # checked against the stored postings above
     title, text = posting.title, posting.normalized_text
     if posting_id in annotated:
         found = annotated[posting_id]["expected"]

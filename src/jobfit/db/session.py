@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 
 from sqlalchemy import create_engine
@@ -13,7 +13,7 @@ _SessionLocal = sessionmaker(bind=_engine, expire_on_commit=False)
 
 
 @contextmanager
-def get_session() -> Iterator[Session]:
+def get_session() -> Generator[Session]:
     session = _SessionLocal()
     try:
         yield session

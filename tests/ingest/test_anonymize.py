@@ -9,12 +9,12 @@ not Presidio's own detection quality, and don't pin the placeholder text.
 
 import pytest
 
-from jobfit.ingest.anonymize import Anonymizer
+from jobfit.ingest.anonymize import Anonymizer, PresidioAnonymizer
 
 
 @pytest.fixture(scope="module")
 def anonymizer() -> Anonymizer:
-    return Anonymizer()
+    return PresidioAnonymizer()
 
 
 def test_redacts_email(anonymizer: Anonymizer):

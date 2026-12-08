@@ -35,7 +35,7 @@ def _stored() -> list[Posting]:
     with get_session() as session:
         postings = session.scalars(select(Posting).order_by(Posting.external_id)).all()
         session.expunge_all()
-        return postings
+        return list(postings)
 
 
 def test_stores_every_fetched_posting(clean_db):
@@ -318,7 +318,7 @@ def _templated_html(role: str) -> str:
 
 
 def _role_posting(external_id: str, role: str, **overrides):
-    fields = {"title": _ROLE_TITLES[role], "description_html": _templated_html(role)}
+    fields: dict = {"title": _ROLE_TITLES[role], "description_html": _templated_html(role)}
     return raw_posting(external_id, **(fields | overrides))
 
 

@@ -91,7 +91,7 @@ edited = st.data_editor(
         "status": st.column_config.SelectboxColumn(
             "Status",
             options=list(JobStatus),
-            format_func=status_label,
+            format_func=status_label,  # ty: ignore[invalid-argument-type]  # options are all str
             required=True,
             width=130,
             pinned=True,

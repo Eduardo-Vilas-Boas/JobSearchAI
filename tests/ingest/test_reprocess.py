@@ -300,7 +300,9 @@ def test_reprocessing_with_nothing_changed_gives_the_same_posting(clean_db, inge
         ]:
             assert getattr(after, column) == getattr(before[external_id], column), column
         # LinkedIn's date is relative to the capture, known to within seconds.
-        drift = after.posted_at - before[external_id].posted_at
+        before_posted_at = before[external_id].posted_at
+        assert after.posted_at and before_posted_at
+        drift = after.posted_at - before_posted_at
         assert abs(drift) < timedelta(minutes=1)
 
 
@@ -314,6 +316,7 @@ def test_linkedins_relative_date_counts_back_from_the_capture_not_from_today(cle
     _reprocess()
 
     posting = _stored()["4000000001"]
+    assert posting.posted_at
     assert abs(posting.posted_at - (captured_at - timedelta(weeks=2))) < timedelta(minutes=1)
 
 

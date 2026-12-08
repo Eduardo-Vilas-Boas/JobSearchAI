@@ -44,11 +44,12 @@ def parse_linkedin(html: str, url: str, captured_at: datetime) -> RawPosting:
     """`captured_at` anchors LinkedIn's relative dates ("6 days ago")."""
     soup = BeautifulSoup(html, "lxml")
     job_id = _job_id_from_url(url)
-    description = soup.find(attrs={"data-testid": "expandable-text-box"})
+    # BeautifulSoup's overloads only accept attrs= after a positional name.
+    description = soup.find(attrs={"data-testid": "expandable-text-box"})  # ty: ignore[invalid-argument-type]
     title_link = _title_link(soup, job_id, description)
     if title_link is None:
         raise NotAJobPosting(f"no job posting found on {url}")
-    job_id = job_id or _VIEW_PATH.search(title_link["href"]).group(1)
+    job_id = job_id or _link_job_id(title_link)
 
     company_link = title_link.find_previous("a", href=re.compile(r"/company/"))
     pieces = _top_card_pieces(title_link)
@@ -84,9 +85,16 @@ def _title_link(soup: BeautifulSoup, job_id: str | None, description: Tag | None
     links = description.find_all_previous("a", href=_VIEW_PATH) if description else []
     links = links or reversed(soup.find_all("a", href=_VIEW_PATH))
     for link in links:
-        if (job_id is None or _VIEW_PATH.search(link["href"]).group(1) == job_id) and _text(link):
+        if (job_id is None or _link_job_id(link) == job_id) and _text(link):
             return link
     return None
+
+
+def _link_job_id(link: Tag) -> str:
+    """The id in a link found by `href=_VIEW_PATH`, so the pattern always matches."""
+    match = _VIEW_PATH.search(str(link["href"]))
+    assert match is not None
+    return match.group(1)
 
 
 def _top_card_pieces(title_link: Tag) -> list[str]:

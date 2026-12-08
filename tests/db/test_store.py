@@ -13,7 +13,7 @@ from tests.fakes import FakeAnonymizer, FakeFetcher, fake_scanner, raw_posting
 
 
 @pytest.fixture
-def posting_id(clean_db):  # pylint: disable=unused-argument
+def posting_id(clean_db):
     run_ingest(
         [CompanyConfig(name="Acme", ats="greenhouse", board_token="acme")],
         guard=InjectionGuard([fake_scanner("Scanner")]),
@@ -30,14 +30,14 @@ def _status(posting_id):
         return posting.status, posting.status_changed_at
 
 
-def test_any_status_can_follow_any_other(posting_id):  # pylint: disable=redefined-outer-name
+def test_any_status_can_follow_any_other(posting_id):
     for status in ["interviewing", "new", "closed", "applied"]:
         with get_session() as session:
             set_status(session, posting_id, status)
         assert _status(posting_id)[0] == status
 
 
-def test_changing_status_records_when(posting_id):  # pylint: disable=redefined-outer-name
+def test_changing_status_records_when(posting_id):
     with get_session() as session:
         set_status(session, posting_id, "applied")
     first_change = _status(posting_id)[1]
@@ -48,7 +48,7 @@ def test_changing_status_records_when(posting_id):  # pylint: disable=redefined-
     assert first_change is not None and _status(posting_id)[1] > first_change
 
 
-def test_unknown_status_is_rejected(posting_id):  # pylint: disable=redefined-outer-name
+def test_unknown_status_is_rejected(posting_id):
     with pytest.raises(ValueError), get_session() as session:
         set_status(session, posting_id, "ghosted")
     assert _status(posting_id)[0] == "new"

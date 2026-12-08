@@ -189,7 +189,7 @@ def current_extractor():
 
 
 @st.cache_resource
-def _extractor(program_changed: float | None):  # pylint: disable=unused-argument
+def _extractor(program_changed: float | None):
     from jobfit.extract import auto  # read at call time, so tests can replace it
 
     return auto.AutoExtractor()

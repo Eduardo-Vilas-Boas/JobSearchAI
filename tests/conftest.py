@@ -51,7 +51,7 @@ def test_database() -> None:
 
 
 @pytest.fixture
-def clean_db(test_database):  # pylint: disable=redefined-outer-name,unused-argument
+def clean_db(test_database):
     """Truncates all jobfit tables so DB-backed tests start from empty state.
 
     Requires a running local Postgres (see docker-compose.yml). First checks

@@ -40,8 +40,9 @@ keep asking for the old prompt's extractions, which the new schema rejects. Afte
 Without Docker: `uv run streamlit run src/jobfit/ui/app.py`.
 
 The image installs the `ui` and `extract` dependency groups in `pyproject.toml`: DSPy, but no
-torch or guard models. Keep them in step with what the pages import, and don't import
-`jobfit.ingest.guard`. The same image runs the `extractor` service (the worker in
+torch or guard models. Keep them in step with what the pages import (CI's
+`app-image-dependencies` job imports the app's modules with only those groups installed), and
+don't import `jobfit.ingest.guard` (`lint-imports` refuses it). The same image runs the `extractor` service (the worker in
 `jobfit.extract.auto`). To extract, the job page needs the API key of the current model's
 provider (`API_KEYS` in `jobfit/extract/program.py`: `ANTHROPIC_API_KEY` or `GEMINI_API_KEY`;
 Compose passes both). `data/programs/` is mounted so it uses the same optimized prompt as the

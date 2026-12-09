@@ -90,7 +90,8 @@ on a `.py` file — if a diff looks reformatted beyond what you changed, that's 
 type-checks that file with ty (`uv run ty check`) and reports its errors back to fix.
 `.pre-commit-config.yaml` runs `ruff check`, `ruff format --check`, `ty check` on the whole
 repo, `lint-imports` (the layer rules in `[tool.importlinter]`: the UI never imports the guard
-or torch, ingestion never imports `jobfit.extract` or an LLM library) and the full test suite
+or torch, ingestion never imports `jobfit.extract` or an LLM library), `deptry` (every import
+declared in `pyproject.toml`, every dependency used) and the full test suite
 (live tests excluded) before every commit, and aborts the commit if any fails, so Postgres
 must be running to commit. `alembic/versions/` is excluded from ruff (generated code).
 

@@ -28,6 +28,7 @@ dependencies = [
     "langfuse>=5.2,<6",
     "openinference-instrumentation-dspy>=0.1.58",
     "python-dotenv>=1.0",
+    "pandas>=3.1.1",
 ]
 
 [dependency-groups]
@@ -50,6 +51,7 @@ extract = [
     "openinference-instrumentation-dspy>=0.1.58",
 ]
 dev = [
+    "deptry>=0.25.1",
     "import-linter>=2.17",
     "mutmut>=3.10.0",
     "pre-commit>=4.7.0",
@@ -108,6 +110,12 @@ name = "Ingestion calls no LLM"
 type = "forbidden"
 source_modules = ["jobfit.ingest"]
 forbidden_modules = ["jobfit.extract", "dspy", "langfuse"]
+
+# Declared dependencies against imports (`uv run deptry src`, in pre-commit and CI).
+[tool.deptry.per_rule_ignores]
+# Used without an import in src/: alembic is a command and alembic/, SQLAlchemy loads
+# psycopg from the database URL, BeautifulSoup picks lxml by name.
+DEP002 = ["alembic", "psycopg", "lxml"]
 
 # Mutation testing, by hand and one module at a time (CLAUDE.md, Tests).
 [tool.mutmut]

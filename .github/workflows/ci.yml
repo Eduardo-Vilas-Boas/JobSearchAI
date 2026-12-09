@@ -67,9 +67,31 @@ jobs:
       - name: Import layers
         run: uv run lint-imports
 
+      - name: Declared dependencies
+        run: uv run deptry src
+
       - name: Tests
         run: uv run pytest -q
         env:
           # The guard's model is gated; a token from an account that accepted
           # Meta's license, stored as a repository secret.
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
+
+  # The app image (Dockerfile.ui) installs only the ui and extract groups. A package the
+  # app imports but those groups lack would break the image only when it runs.
+  app-image-dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install what Dockerfile.ui installs
+        run: uv sync --frozen --only-group ui --only-group extract --no-install-project
+      # The pages are Streamlit scripts that run on import; every package they use is also
+      # imported by one of these modules. extract.auto is the worker the image also runs.
+      - name: Import the app's modules
+        run: uv run --no-sync python -c "import jobfit.ui.data, jobfit.ui.details, jobfit.extract.auto"
+        env:
+          PYTHONPATH: src

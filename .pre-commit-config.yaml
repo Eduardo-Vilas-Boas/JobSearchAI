@@ -39,6 +39,13 @@ repos:
         language: system
         types: [python]
         pass_filenames: false
+      # Imports against pyproject.toml's dependencies, in [tool.deptry] there.
+      - id: deptry
+        name: declared dependencies
+        entry: uv run deptry src
+        language: system
+        files: \.py$|^pyproject\.toml$
+        pass_filenames: false
       - id: pytest
         name: pytest (full suite, live tests excluded)
         entry: uv run pytest -q

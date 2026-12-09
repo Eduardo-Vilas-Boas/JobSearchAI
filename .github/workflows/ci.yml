@@ -64,6 +64,9 @@ jobs:
       - name: Type check
         run: uv run ty check
 
+      - name: Import layers
+        run: uv run lint-imports
+
       - name: Tests
         run: uv run pytest -q
         env:

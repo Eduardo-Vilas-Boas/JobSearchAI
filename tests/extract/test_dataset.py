@@ -8,6 +8,8 @@ Postings of one company share a template, so a company is never in two splits.
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from collections import defaultdict
 
 import pytest
@@ -23,6 +25,13 @@ COMPANY_OF = {f"job-{c}-{i}": f"company-{c}" for c in range(20) for i in range(1
 @pytest.fixture
 def client() -> FakeLangfuse:
     return FakeLangfuse()
+
+
+def test_importing_it_loads_no_dspy():
+    """So the app's pages that only read or save annotations load without DSPy. A fresh
+    process, since other tests have loaded DSPy into this one."""
+    check = "import sys, jobfit.extract.dataset; sys.exit('dspy' in sys.modules)"
+    subprocess.run([sys.executable, "-c", check], check=True)  # noqa: S603 (fixed command)
 
 
 def _extraction(**fields) -> JobExtraction:

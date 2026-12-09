@@ -278,6 +278,11 @@ uv run pytest -q --cov=jobfit --cov-context=test --cov-report= && uv run coverag
 ```
 then read the line's entry under `files.<path>.contexts` in `coverage.json`.
 
+Mutation testing checks whether the tests would catch a bug: `uv run mutmut run
+"jobfit.ingest.dedup*"` (one module; Postgres running), then `uv run mutmut results` lists the
+mutants no test caught and `uv run mutmut show <name>` shows one. Slow, so by hand only, never in
+pre-commit or CI. Config in `[tool.mutmut]`, `pyproject.toml`.
+
 ## Commits
 
 Never commit or push: the user does both, after validating all code. Leave changes in the

@@ -50,6 +50,7 @@ extract = [
     "openinference-instrumentation-dspy>=0.1.58",
 ]
 dev = [
+    "mutmut>=3.10.0",
     "pre-commit>=4.7.0",
     "pytest>=8.3",
     "pytest-cov>=5.0",
@@ -85,3 +86,9 @@ testpaths = ["tests"]
 # Live tests hit real ATS APIs; opt in with `uv run pytest -m live`.
 addopts = "-m 'not live'"
 markers = ["live: hits real external APIs (deselected by default)"]
+
+# Mutation testing, by hand and one module at a time (CLAUDE.md, Tests).
+[tool.mutmut]
+source_paths = ["src/jobfit"]
+# The tests migrate their database from alembic/ and read config/, relative to the repo root.
+also_copy = ["alembic/", "config/"]

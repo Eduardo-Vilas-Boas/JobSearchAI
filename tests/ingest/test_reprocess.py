@@ -160,7 +160,8 @@ def test_the_guard_only_sees_anonymized_text(clean_db):
 
     _reprocess(InjectionGuard([scanner]), anonymizer=_MarkingAnonymizer())
 
-    assert scanner.seen and all(t.startswith("[anonymized] ") for t in scanner.seen)
+    assert scanner.seen
+    assert all(t.startswith("[anonymized] ") for t in scanner.seen)
     assert _stored()["a1"].normalized_text.startswith("[anonymized] ")
 
 
@@ -230,7 +231,8 @@ def test_duplicates_are_not_decided_again(clean_db):
     _reprocess()
 
     stored = _stored()
-    assert stored["a2"].title == "Office Manager" and stored["a3"].title == "ML Engineer"
+    assert stored["a2"].title == "Office Manager"
+    assert stored["a3"].title == "ML Engineer"
     assert stored["a1"].is_duplicate_of is None
     assert stored["a2"].is_duplicate_of == stored["a1"].id
     assert stored["a3"].is_duplicate_of is None
@@ -301,7 +303,8 @@ def test_reprocessing_with_nothing_changed_gives_the_same_posting(clean_db, inge
             assert getattr(after, column) == getattr(before[external_id], column), column
         # LinkedIn's date is relative to the capture, known to within seconds.
         before_posted_at = before[external_id].posted_at
-        assert after.posted_at and before_posted_at
+        assert after.posted_at
+        assert before_posted_at
         drift = after.posted_at - before_posted_at
         assert abs(drift) < timedelta(minutes=1)
 
@@ -342,7 +345,8 @@ def test_a_posting_that_parses_badly_keeps_its_old_result(clean_db, job):
 
     stats = _reprocess(InjectionGuard([fake_scanner("Scanner", score=1.0)]))
 
-    assert len(stats.errors) == 1 and "a1" in stats.errors[0]
+    assert len(stats.errors) == 1
+    assert "a1" in stats.errors[0]
     assert stats.processed == 1
     assert _columns(_stored()["a1"]) == before
     assert _stored()["a2"].title == "Fixed title"
@@ -365,7 +369,8 @@ def test_a_posting_the_guard_fails_on_keeps_its_old_result(clean_db):
 
     stats = _reprocess(InjectionGuard([_FailsOnAttack()]))
 
-    assert len(stats.errors) == 1 and "a1" in stats.errors[0]
+    assert len(stats.errors) == 1
+    assert "a1" in stats.errors[0]
     assert _columns(_stored()["a1"]) == before
     # a1 keeps its old score, a2 has the new one.
     assert _guard_rows() == [("Scanner", -1.0, False), ("_FailsOnAttack", 0.25, False)]
@@ -407,7 +412,7 @@ def test_an_unknown_company_is_an_error_not_an_empty_run(clean_db):
 
 
 @pytest.mark.parametrize(
-    "stored_by, current, expected",
+    ("stored_by", "current", "expected"),
     [
         pytest.param("model@1", "model@1", 0, id="same model"),
         pytest.param("model@1", "model@2", 1, id="new revision"),

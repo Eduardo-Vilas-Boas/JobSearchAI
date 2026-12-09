@@ -52,8 +52,12 @@ def _description_html(posting: dict) -> str:
     `content` a run of <li> items) and `additional` (closing text). The role
     is mostly in the last two, so all three are joined, in page order.
     """
-    parts = [posting.get("description") or ""]
-    for section in posting.get("lists") or []:
-        parts.append(f"<h3>{section.get('text') or ''}</h3><ul>{section.get('content') or ''}</ul>")
-    parts.append(posting.get("additional") or "")
+    parts = [
+        posting.get("description") or "",
+        *(
+            f"<h3>{section.get('text') or ''}</h3><ul>{section.get('content') or ''}</ul>"
+            for section in posting.get("lists") or []
+        ),
+        posting.get("additional") or "",
+    ]
     return "\n".join(part for part in parts if part)

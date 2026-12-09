@@ -27,7 +27,9 @@ def test_fetcher_returns_complete_postings_from_live_board(company):
     assert postings, f"{company.name}'s board returned no postings"
     for p in postings:
         assert p.source == company.ats
-        assert p.external_id and p.title and p.description_html
+        assert p.external_id
+        assert p.title
+        assert p.description_html
         assert p.url.startswith("https://")
     assert len({p.external_id for p in postings}) == len(postings)
     assert any(p.posted_at is not None for p in postings)

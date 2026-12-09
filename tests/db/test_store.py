@@ -45,10 +45,11 @@ def test_changing_status_records_when(posting_id):
     with get_session() as session:
         set_status(session, posting_id, "interviewing")
 
-    assert first_change is not None and _status(posting_id)[1] > first_change
+    assert first_change is not None
+    assert _status(posting_id)[1] > first_change
 
 
 def test_unknown_status_is_rejected(posting_id):
-    with pytest.raises(ValueError), get_session() as session:
+    with pytest.raises(ValueError, match="ghosted"), get_session() as session:
         set_status(session, posting_id, "ghosted")
     assert _status(posting_id)[0] == "new"

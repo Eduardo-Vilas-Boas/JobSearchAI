@@ -75,7 +75,7 @@ def _postings() -> dict[str, str]:
 def _open_next() -> None:
     waiting = [posting_id for posting_id in companies if posting_id not in annotated]
     if waiting:
-        st.query_params["id"] = random.choice(waiting)
+        st.query_params["id"] = random.choice(waiting)  # noqa: S311 (picks a posting, not a secret)
     else:
         st.toast("Every posting is annotated.")
 

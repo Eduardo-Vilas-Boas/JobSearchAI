@@ -37,10 +37,18 @@ jobs:
           --health-retries 10
 
     steps:
-      # Full history: diff-cover compares the pull request with main.
+      # Full history: gitleaks scans every commit, diff-cover compares with main.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      # Catches a key when a commit skipped the pre-commit hook. It's already public by then:
+      # revoke it. Same rules (.gitleaks.toml) and version as in .pre-commit-config.yaml.
+      # Runs as the files' owner: gitleaks passes if it can't read the repo.
+      - name: No API keys in the history
+        run: >-
+          docker run --rm --user "$(id -u)" -v "$PWD:/repo" -w /repo
+          ghcr.io/gitleaks/gitleaks:v8.30.1 git --redact --verbose
 
       # Python version comes from .python-version.
       - uses: astral-sh/setup-uv@v6

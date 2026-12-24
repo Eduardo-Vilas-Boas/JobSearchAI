@@ -88,7 +88,8 @@ Lint/format: `uv run ruff check .` / `uv run ruff format .`. A `PostToolUse` hoo
 (`.claude/settings.json`) also auto-runs ruff via `uvx` after every `Write`/`Edit`
 on a `.py` file — if a diff looks reformatted beyond what you changed, that's why — then
 type-checks that file with ty (`uv run ty check`) and reports its errors back to fix.
-`.pre-commit-config.yaml` runs `ruff check`, `ruff format --check`, `ty check` on the whole
+`.pre-commit-config.yaml` runs `gitleaks` (API keys in the staged diff; rules in
+`.gitleaks.toml`), `ruff check`, `ruff format --check`, `ty check` on the whole
 repo, `lint-imports` (the layer rules in `[tool.importlinter]`: the UI never imports the guard
 or torch, ingestion never imports `jobfit.extract` or an LLM library), `deptry` (every import
 declared in `pyproject.toml`, every dependency used) and the full test suite

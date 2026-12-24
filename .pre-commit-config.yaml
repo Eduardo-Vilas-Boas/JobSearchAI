@@ -1,8 +1,14 @@
 # Runs before every `git commit`; the commit is aborted if any hook fails.
 # One-time setup per clone: `uv run pre-commit install`.
-# The tests need the local Postgres running (`docker compose up -d`).
+# The test hook starts the local Postgres itself; Docker must be running.
 # Skip in an emergency with `git commit --no-verify`.
 repos:
+  # Blocks API keys and tokens in the staged diff: the repo is public. For a false alarm,
+  # end the line with a `gitleaks:allow` comment.
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
   - repo: local
     hooks:
       # Keeps commits reviewable. Generated files and the development log don't count.
@@ -48,7 +54,7 @@ repos:
         pass_filenames: false
       - id: pytest
         name: pytest (full suite, live tests excluded)
-        entry: uv run pytest -q
+        entry: bash -c 'docker compose up -d --wait postgres && uv run pytest -q'
         language: system
         pass_filenames: false
         always_run: true

@@ -1,0 +1,22 @@
+# gitleaks' default rules, plus key formats they miss: Langfuse secret keys, and newer
+# Anthropic and Gemini keys (the defaults only know sk-ant-api03- and AIza).
+[extend]
+useDefault = true
+
+[[rules]]
+id = "langfuse-secret-key"
+description = "Langfuse secret key"
+regex = '''\bsk-lf-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b'''
+keywords = ["sk-lf-"]
+
+[[rules]]
+id = "anthropic-key-any-version"
+description = "Anthropic key, any version prefix"
+regex = '''\bsk-ant-[\w-]{80,}'''
+keywords = ["sk-ant-"]
+
+[[rules]]
+id = "gemini-aq-key"
+description = "Gemini API key starting with AQ."
+regex = '''\bAQ\.[\w-]{40,}'''
+keywords = ["aq."]

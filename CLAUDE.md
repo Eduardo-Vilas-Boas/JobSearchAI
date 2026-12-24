@@ -93,8 +93,8 @@ type-checks that file with ty (`uv run ty check`) and reports its errors back to
 repo, `lint-imports` (the layer rules in `[tool.importlinter]`: the UI never imports the guard
 or torch, ingestion never imports `jobfit.extract` or an LLM library), `deptry` (every import
 declared in `pyproject.toml`, every dependency used) and the full test suite
-(live tests excluded) before every commit, and aborts the commit if any fails, so Postgres
-must be running to commit. `alembic/versions/` is excluded from ruff (generated code).
+(live tests excluded) before every commit, and aborts the commit if any fails. The test hook
+starts Postgres itself (only that service), so Docker must be running to commit. `alembic/versions/` is excluded from ruff (generated code).
 
 Migrations: `uv run alembic revision --autogenerate -m "..."` then `uv run alembic upgrade head`.
 

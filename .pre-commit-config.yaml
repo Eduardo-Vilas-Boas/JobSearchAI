@@ -17,7 +17,7 @@ repos:
         entry: >-
           bash -c 'n=$(git diff --cached --numstat -- . ":!uv.lock" ":!docs/" ":!alembic/versions/"
           | awk "{s+=\$1+\$2} END {print s+0}");
-          [ "$n" -le 400 ] || { echo "$n changed lines: split the commit (CLAUDE.md, Commits)"; exit 1; }'
+          [ "$n" -le 400 ] || { echo "$n changed lines: split the commit (CLAUDE.md, Rules)"; exit 1; }'
         language: system
         pass_filenames: false
         always_run: true

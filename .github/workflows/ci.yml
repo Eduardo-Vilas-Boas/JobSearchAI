@@ -82,7 +82,7 @@ jobs:
         run: uv run deptry src
 
       - name: Tests
-        run: uv run pytest -q --cov=src/jobfit --cov-report=xml
+        run: uv run pytest --cov=src/jobfit --cov-report=xml
         env:
           # The guard's model is gated; a token from an account that accepted
           # Meta's license, stored as a repository secret.

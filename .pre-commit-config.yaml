@@ -54,7 +54,7 @@ repos:
         pass_filenames: false
       - id: pytest
         name: pytest (full suite, live tests excluded)
-        entry: bash -c 'docker compose up -d --wait postgres && uv run pytest -q'
+        entry: bash -c 'docker compose up -d --wait postgres && uv run pytest'
         language: system
         pass_filenames: false
         always_run: true

@@ -14,7 +14,7 @@ Change no tests and no code: the user decides what to delete or add.
 ## 1. Tests that run the same lines
 
 ```
-uv run pytest -q --cov=jobfit --cov-context=test --cov-report= && uv run coverage json --show-contexts -q
+uv run pytest -q --cov=src/jobfit --cov-context=test --cov-report= && uv run coverage json --show-contexts -q
 uv run python .claude/skills/mutation-check/same_lines.py <test file>
 ```
 

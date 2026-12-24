@@ -277,9 +277,16 @@ used across multiple modules' tests, not tied to one.
 Test each behaviour once, at the lowest level where it can be tested. Before adding a test,
 check whether an existing one already covers the behaviour. To see which tests run a line:
 ```
-uv run pytest -q --cov=jobfit --cov-context=test --cov-report= && uv run coverage json --show-contexts
+uv run pytest -q --cov=src/jobfit --cov-context=test --cov-report= && uv run coverage json --show-contexts
 ```
-then read the line's entry under `files.<path>.contexts` in `coverage.json`.
+then read the line's entry under `files.<path>.contexts` in `coverage.json`. Measure by folder
+(`src/jobfit`), not package (`jobfit`), which misses the Streamlit pages the tests run.
+
+On pull requests, CI fails if tests run under 80% of the changed lines in `src/jobfit`
+(diff-cover, `[tool.diff_cover]` in `pyproject.toml`). To check before pushing:
+```
+uv run pytest -q --cov=src/jobfit --cov-report=xml && uv run diff-cover coverage.xml -c pyproject.toml
+```
 
 Mutation testing checks whether the tests would catch a bug: `uv run mutmut run
 "jobfit.ingest.dedup*"` (one module; Postgres running), then `uv run mutmut results` lists the

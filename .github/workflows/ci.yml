@@ -37,7 +37,10 @@ jobs:
           --health-retries 10
 
     steps:
+      # Full history: diff-cover compares the pull request with main.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       # Python version comes from .python-version.
       - uses: astral-sh/setup-uv@v6
@@ -71,11 +74,16 @@ jobs:
         run: uv run deptry src
 
       - name: Tests
-        run: uv run pytest -q
+        run: uv run pytest -q --cov=src/jobfit --cov-report=xml
         env:
           # The guard's model is gated; a token from an account that accepted
           # Meta's license, stored as a repository secret.
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
+
+      # Settings in [tool.diff_cover] in pyproject.toml.
+      - name: Changed lines are tested
+        if: github.event_name == 'pull_request'
+        run: uv run diff-cover coverage.xml -c pyproject.toml
 
   # The app image (Dockerfile.ui) installs only the ui and extract groups. A package the
   # app imports but those groups lack would break the image only when it runs.

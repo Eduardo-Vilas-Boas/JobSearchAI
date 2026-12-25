@@ -28,7 +28,7 @@ from jobfit.ingest.fetchers.greenhouse import GreenhouseFetcher
 from jobfit.ingest.fetchers.lever import LeverFetcher
 from jobfit.ingest.guard import InjectionGuard, InvisibleText
 from jobfit.ingest.pipeline import ingest_capture, run_ingest
-from jobfit.ingest.reprocess import reprocess
+from jobfit.ingest.reprocess import Scope, reprocess
 from tests.fakes import FakeAnonymizer, FakeFetcher, fake_scanner, raw_posting
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
@@ -79,9 +79,12 @@ def _posting(external_id: str, job: dict | None = None, **stored):
     return raw_posting(external_id, raw_payload=job, **(fields | stored))
 
 
-def _reprocess(guard=None, anonymizer=None, **options):
+def _reprocess(guard=None, anonymizer=None, company=None, only_stale=False, **options):
     return reprocess(
-        guard=guard or _passing_guard(), anonymizer=anonymizer or FakeAnonymizer(), **options
+        Scope(company, only_stale),
+        guard=guard or _passing_guard(),
+        anonymizer=anonymizer or FakeAnonymizer(),
+        **options,
     )
 
 

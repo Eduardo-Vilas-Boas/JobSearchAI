@@ -9,32 +9,27 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from types import SimpleNamespace
+from typing import Any
 
 from jobfit.extract.run import extract_posting
 from jobfit.extract.schema import JobExtraction
 from jobfit.ingest.fetchers.base import RawPosting
 
 
-def raw_posting(  # noqa: PLR0913, PLR0917 (predates the rule)
-    external_id: str,
-    title: str = "Machine Learning Engineer",
-    company: str = "Acme",
-    location: str | None = "Zurich",
-    description_html: str = "<p>Build production ML systems with Python and PyTorch.</p>",
-    source: str = "greenhouse",
-    raw_payload: dict | None = None,
-) -> RawPosting:
-    return RawPosting(
-        source=source,
-        external_id=external_id,
-        company=company,
-        title=title,
-        location=location,
-        description_html=description_html,
-        raw_payload=raw_payload or {},
-        posted_at=datetime(2026, 1, 1, tzinfo=UTC),
-        url=f"https://example.com/jobs/{external_id}",
-    )
+def raw_posting(external_id: str, **overrides: Any) -> RawPosting:
+    """A valid posting; `overrides` replace any `RawPosting` field."""
+    fields: dict[str, Any] = {
+        "source": "greenhouse",
+        "external_id": external_id,
+        "company": "Acme",
+        "title": "Machine Learning Engineer",
+        "location": "Zurich",
+        "description_html": "<p>Build production ML systems with Python and PyTorch.</p>",
+        "raw_payload": {},
+        "posted_at": datetime(2026, 1, 1, tzinfo=UTC),
+        "url": f"https://example.com/jobs/{external_id}",
+    }
+    return RawPosting(**(fields | overrides))
 
 
 class FakeFetcher:

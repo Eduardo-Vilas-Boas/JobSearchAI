@@ -77,7 +77,7 @@ target-version = "py312"
 extend-exclude = ["alembic/versions"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM", "C90", "RET", "PIE", "ERA", "PL", "S", "PT", "PERF"]
+select = ["E", "F", "I", "UP", "B", "SIM", "C90", "RET", "PIE", "ERA", "PL", "S", "PT", "PERF", "RUF100"]
 # Imports inside functions are deliberate: heavy libraries (dspy, langfuse) load only when
 # used, and some modules are looked up at call time so tests can replace them.
 # Asserts are pytest's checks in tests, and in src/ they only narrow types for ty; never

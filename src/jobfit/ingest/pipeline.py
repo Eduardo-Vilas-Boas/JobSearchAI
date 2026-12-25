@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Literal
 
-from datasketch import MinHash
+from sqlalchemy.orm import Session
 
 from jobfit.config import CompanyConfig
 from jobfit.db.models import Company, IngestRun, Posting, Source
@@ -21,6 +21,7 @@ from jobfit.db.store import (
 )
 from jobfit.ingest.anonymize import Anonymizer, get_anonymizer
 from jobfit.ingest.dedup import (
+    DedupKey,
     body_signature,
     boilerplate_lines,
     content_hash,
@@ -41,6 +42,19 @@ class RunStats:
     blocked: int = 0
     quarantined: int = 0
     errors: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class _Run:
+    """What every step of one ingest run shares."""
+
+    session: Session
+    record: IngestRun
+    # Every stored posting that isn't a duplicate; grows as the run stores more.
+    canonical_postings: list[Posting]
+    guard: InjectionGuard
+    anonymizer: Anonymizer
+    stats: RunStats
 
 
 def run_ingest(
@@ -73,22 +87,12 @@ def run_ingest(
         session.add(ingest_run)
         session.flush()
 
-        canonical_postings = iter_canonical_postings(session)
+        run = _Run(session, ingest_run, iter_canonical_postings(session), guard, anonymizer, stats)
 
         for company_config in companies:
             try:
-                _ingest_company(
-                    session,
-                    company_config,
-                    ingest_run,
-                    canonical_postings,
-                    guard,
-                    anonymizer,
-                    fetchers,
-                    blocked,
-                    stats,
-                )
-            except Exception as exc:  # noqa: BLE001 - one bad company shouldn't kill the run
+                _ingest_company(run, company_config, fetchers, blocked)
+            except Exception as exc:  # one bad company shouldn't kill the run
                 stats.errors.append(f"{company_config.name}: {exc}")
 
         _finish_run(ingest_run, stats)
@@ -134,17 +138,8 @@ def ingest_capture(
 
         company = get_or_create_company(session, raw.company)
         source = get_or_create_source(session, raw.source)
-        (posting,) = _store_postings(
-            session,
-            company,
-            source,
-            [raw],
-            ingest_run,
-            iter_canonical_postings(session),
-            guard,
-            anonymizer,
-            stats,
-        )
+        run = _Run(session, ingest_run, iter_canonical_postings(session), guard, anonymizer, stats)
+        (posting,) = _store_postings(run, company, source, [raw])
         _finish_run(ingest_run, stats)
         return CaptureResult(
             status="stored" if stats.stored else "already_stored",
@@ -163,61 +158,46 @@ def _finish_run(ingest_run: IngestRun, stats: RunStats) -> None:
     ingest_run.quarantined_count = stats.quarantined
 
 
-def _ingest_company(  # noqa: PLR0913, PLR0917 (predates the rule)
-    session,
+def _ingest_company(
+    run: _Run,
     company_config: CompanyConfig,
-    ingest_run: IngestRun,
-    canonical_postings: list[Posting],
-    guard: InjectionGuard,
-    anonymizer: Anonymizer,
     fetchers: Mapping[str, Fetcher] | None,
     blocked: frozenset[str],
-    stats: RunStats,
 ) -> None:
     fetcher = get_fetcher(company_config.ats) if fetchers is None else fetchers[company_config.ats]
     raw_postings = fetcher.fetch(company_config.board_token, company_config.name)
-    stats.fetched += len(raw_postings)
+    run.stats.fetched += len(raw_postings)
 
-    company = get_or_create_company(session, company_config.name)
-    source = get_or_create_source(session, company_config.ats)
+    company = get_or_create_company(run.session, company_config.name)
+    source = get_or_create_source(run.session, company_config.ats)
 
     kept = [raw for raw in raw_postings if company_key(raw.company) not in blocked]
-    stats.blocked += len(raw_postings) - len(kept)
-    _store_postings(
-        session, company, source, kept, ingest_run, canonical_postings, guard, anonymizer, stats
-    )
+    run.stats.blocked += len(raw_postings) - len(kept)
+    _store_postings(run, company, source, kept)
 
     # Only reached when the fetch succeeded, so a board that fails to load
     # never closes its postings.
     mark_closed_postings(
-        session,
+        run.session,
         company.id,
         source.id,
         {raw.external_id for raw in raw_postings},
-        ingest_run.started_at,
+        run.record.started_at,
     )
 
 
-def _store_postings(  # noqa: PLR0913, PLR0917 (predates the rule)
-    session,
-    company: Company,
-    source: Source,
-    raw_postings: list[RawPosting],
-    ingest_run: IngestRun,
-    canonical_postings: list[Posting],
-    guard: InjectionGuard,
-    anonymizer: Anonymizer,
-    stats: RunStats,
+def _store_postings(
+    run: _Run, company: Company, source: Source, raw_postings: list[RawPosting]
 ) -> list[Posting]:
     """Stores one company's postings from one source, skipping those already
     stored. Returns the stored posting for each raw posting, in order: the
     new row, or the one already stored."""
     # Every posting this run finds gets the same timestamp.
-    now = ingest_run.started_at
+    now = run.record.started_at
     stored: dict[str, Posting] = {}
     new_postings: list[tuple[RawPosting, GuardScanResult]] = []
     for raw in raw_postings:
-        existing = find_existing_posting(session, source.id, raw.external_id)
+        existing = find_existing_posting(run.session, source.id, raw.external_id)
         if existing is not None:
             # Already stored by an earlier run: only its lifecycle dates
             # change, never its text or guard verdict.
@@ -225,31 +205,32 @@ def _store_postings(  # noqa: PLR0913, PLR0917 (predates the rule)
             existing.closed_at = None  # back on the board, if it had left
             stored[raw.external_id] = existing
             continue
-        new_postings.append((raw, clean_and_guard(raw, anonymizer, guard)))
+        new_postings.append((raw, clean_and_guard(raw, run.anonymizer, run.guard)))
 
     # Duplicates are only looked for within the company, and its template is
     # learned from all of its postings: stored ones and this run's new ones.
-    company_canonicals = [p for p in canonical_postings if p.company_id == company.id]
+    company_canonicals = [p for p in run.canonical_postings if p.company_id == company.id]
     boilerplate = boilerplate_lines(
         [(p.title, p.normalized_text) for p in company_canonicals]
         + [(raw.title, scan.sanitized_text) for raw, scan in new_postings]
     )
-    signatures = {p.id: body_signature(p.normalized_text, boilerplate) for p in company_canonicals}
+    keys = {
+        p.id: DedupKey(p.title, p.location_raw, body_signature(p.normalized_text, boilerplate))
+        for p in company_canonicals
+    }
 
     for raw, guard_result in new_postings:
         text = guard_result.sanitized_text  # PII redacted, hidden characters stripped
-        signature = body_signature(text, boilerplate)
+        key = DedupKey(raw.title, raw.location, body_signature(text, boilerplate))
         hash_key = content_hash(raw.title, raw.company, raw.location)
 
-        duplicate_of = _find_duplicate(
-            raw.title, hash_key, signature, raw.location, company_canonicals, signatures
-        )
+        duplicate_of = _find_duplicate(hash_key, key, company_canonicals, keys)
         if duplicate_of is not None:
-            stats.exact_duplicates += 1 if duplicate_of.content_hash == hash_key else 0
-            stats.near_duplicates += 1 if duplicate_of.content_hash != hash_key else 0
+            run.stats.exact_duplicates += 1 if duplicate_of.content_hash == hash_key else 0
+            run.stats.near_duplicates += 1 if duplicate_of.content_hash != hash_key else 0
 
         if guard_result.quarantined:
-            stats.quarantined += 1
+            run.stats.quarantined += 1
 
         posting = Posting(
             source=source,
@@ -266,20 +247,20 @@ def _store_postings(  # noqa: PLR0913, PLR0917 (predates the rule)
             raw_payload=raw.raw_payload,
             posted_at=raw.posted_at,
             last_seen=now,
-            ingest_run_id=ingest_run.id,
+            ingest_run_id=run.record.id,
         )
-        session.add(posting)
-        session.flush()
+        run.session.add(posting)
+        run.session.flush()
 
-        set_guard_results(session, posting.id, guard_result.results)
+        set_guard_results(run.session, posting.id, guard_result.results)
 
-        stats.stored += 1
+        run.stats.stored += 1
         stored[raw.external_id] = posting
 
         if duplicate_of is None:
-            canonical_postings.append(posting)
+            run.canonical_postings.append(posting)
             company_canonicals.append(posting)
-            signatures[posting.id] = signature
+            keys[posting.id] = key
 
     return [stored[raw.external_id] for raw in raw_postings]
 
@@ -298,25 +279,16 @@ def company_key(name: str) -> str:
     return " ".join(name.casefold().split())
 
 
-def _find_duplicate(  # noqa: PLR0913, PLR0917 (predates the rule)
-    title: str,
+def _find_duplicate(
     hash_key: str,
-    signature: MinHash | None,
-    location: str | None,
+    key: DedupKey,
     company_canonicals: list[Posting],
-    signatures: dict[uuid.UUID, MinHash | None],
+    keys: dict[uuid.UUID, DedupKey],
 ) -> Posting | None:
     for existing in company_canonicals:
         if existing.content_hash == hash_key:
             return existing
     for existing in company_canonicals:
-        if is_near_duplicate(
-            title,
-            signature,
-            existing.title,
-            signatures[existing.id],
-            location,
-            existing.location_raw,
-        ):
+        if is_near_duplicate(key, keys[existing.id]):
             return existing
     return None

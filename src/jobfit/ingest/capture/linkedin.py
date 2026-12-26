@@ -37,7 +37,7 @@ _SEPARATOR = "·"
 
 
 class NotAJobPosting(ValueError):
-    """The captured page shows no job posting the parser can find."""
+    """The captured page shows no complete job posting the parser can find."""
 
 
 def parse_linkedin(html: str, url: str, captured_at: datetime) -> RawPosting:
@@ -51,12 +51,16 @@ def parse_linkedin(html: str, url: str, captured_at: datetime) -> RawPosting:
         raise NotAJobPosting(f"no job posting found on {url}")
     job_id = job_id or _link_job_id(title_link)
 
+    for button in description.find_all("button") if description else []:
+        button.decompose()
+    # LinkedIn shows the title first. Stored without its description, a posting
+    # would stay that way: saving it again only refreshes last_seen.
+    if description is None or not _text(description):
+        raise NotAJobPosting("the job description hasn't loaded yet: refresh and try again")
+    _collapse_whitespace(description)
+
     company_link = title_link.find_previous("a", href=re.compile(r"/company/"))
     pieces = _top_card_pieces(title_link)
-    if description is not None:
-        for button in description.find_all("button"):
-            button.decompose()
-        _collapse_whitespace(description)
 
     return RawPosting(
         source="linkedin",
@@ -64,7 +68,7 @@ def parse_linkedin(html: str, url: str, captured_at: datetime) -> RawPosting:
         company=_text(company_link) if company_link else "",
         title=_text(title_link),
         location=pieces[0] if pieces else None,
-        description_html=description.decode_contents() if description else "",
+        description_html=description.decode_contents(),
         raw_payload={"url": url, "html": html},
         posted_at=_posted_at(pieces[1:], captured_at),
         url=f"https://www.linkedin.com/jobs/view/{job_id}/",

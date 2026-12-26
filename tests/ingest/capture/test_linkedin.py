@@ -105,6 +105,30 @@ def test_page_without_a_job_is_rejected():
         _parse(url="https://www.linkedin.com/feed/", html=feed)
 
 
+@pytest.mark.parametrize(
+    "description_box",
+    [
+        pytest.param("", id="no box"),
+        pytest.param('<span data-testid="expandable-text-box"> </span>', id="empty box"),
+        pytest.param(
+            '<span data-testid="expandable-text-box"><button>… more</button></span>',
+            id="only the expand button",
+        ),
+    ],
+)
+def test_page_whose_description_has_not_loaded_is_rejected(description_box):
+    page = f"""<html><body><main>
+        <a href="https://www.linkedin.com/company/example-robotics/">Example Robotics</a>
+        <a href="https://www.linkedin.com/jobs/view/4000000001/">Perception Engineer</a>
+        <p>Zurich, Switzerland · 2 weeks ago</p>
+        <h2>About the job</h2>{description_box}
+    </main></body></html>"""
+
+    # The message tells the user what to wait for, unlike a page with no job on it.
+    with pytest.raises(NotAJobPosting, match="description"):
+        _parse(html=page)
+
+
 @pytest.mark.skipif(not REAL_SAMPLE.exists(), reason=NO_SAMPLE)
 def test_real_sample():
     posting = parse_linkedin(

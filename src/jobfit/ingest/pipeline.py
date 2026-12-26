@@ -107,7 +107,6 @@ CaptureStatus = Literal["stored", "already_stored", "blocked"]
 @dataclass(frozen=True)
 class CaptureResult:
     status: CaptureStatus
-    raw: RawPosting
     posting_id: uuid.UUID | None = None
     quarantined: bool = False
     duplicate_of: uuid.UUID | None = None
@@ -127,7 +126,7 @@ def ingest_capture(
     Capturing an already stored posting only refreshes its last_seen.
     """
     if company_key(raw.company) in {company_key(name) for name in blocked_companies}:
-        return CaptureResult(status="blocked", raw=raw)
+        return CaptureResult(status="blocked")
     guard = guard or get_guard()
     anonymizer = anonymizer or get_anonymizer()
     stats = RunStats(fetched=1)
@@ -147,7 +146,6 @@ def ingest_capture(
         _finish_run(ingest_run, stats)
         return CaptureResult(
             status="stored" if stats.stored else "already_stored",
-            raw=raw,
             posting_id=posting.id,
             quarantined=posting.is_quarantined,
             duplicate_of=posting.is_duplicate_of,

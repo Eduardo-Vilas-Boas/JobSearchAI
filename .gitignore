@@ -24,7 +24,7 @@ mutants/
 .streamlit/secrets.toml
 .claude/settings.local.json
 
-# Local data (raw ATS payloads go to data/raw via Settings.raw_storage_dir)
+# Local data
 data/*
 
 # Editors and OS

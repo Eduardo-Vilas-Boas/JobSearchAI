@@ -6,6 +6,7 @@ with postings (store, quarantine, idempotency), not ATS response
 formats or model quality, which have their own tests.
 """
 
+import pytest
 from sqlalchemy import select
 
 from jobfit.config import CompanyConfig
@@ -407,6 +408,44 @@ def test_similar_roles_sharing_the_company_template_are_kept(clean_db):
     _ingest([ACME], {"acme": _full_board()})
 
     assert set(_duplicate_of().values()) == {None}
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        *(("", level) for level in ("Junior", "Senior", "Staff", "Lead", "Principal", "Intern")),
+        ("Senior", ""),
+        ("Senior", "Staff"),
+    ],
+)
+def test_the_same_role_at_another_seniority_is_kept(clean_db, first, second):
+    """Companies reuse one text for every level, so only the title tells the
+    jobs apart. Each is a separate opening."""
+    title = _ROLE_TITLES["backend"]
+    boards = {
+        "acme": [
+            _role_posting("a1", "backend", title=f"{first} {title}".strip()),
+            _role_posting("a2", "backend", title=f"{second} {title}".strip()),
+        ]
+    }
+
+    _ingest([ACME], boards)
+
+    assert _duplicate_of() == {"a1": None, "a2": None}
+
+
+def test_a_repost_at_the_same_seniority_is_a_duplicate(clean_db):
+    """However the title writes it: capitals and word order don't matter."""
+    boards = {
+        "acme": [
+            _role_posting("a1", "backend", title="Senior Software Engineer - Backend"),
+            _role_posting("a2", "backend", title="Software Engineer, Backend (SENIOR)"),
+        ]
+    }
+
+    _ingest([ACME], boards)
+
+    assert _duplicate_of() == {"a1": None, "a2": "a1"}
 
 
 def test_the_same_role_in_overlapping_cities_is_kept(clean_db):

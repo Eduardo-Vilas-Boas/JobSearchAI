@@ -16,6 +16,8 @@ _SHINGLE_SIZE = 5
 _BODY_THRESHOLD = 0.7
 _TITLE_THRESHOLD = 0.5
 _WORD_RE = re.compile(r"\w+")
+# Titles that differ in one of these are different jobs, however similar the rest.
+_SENIORITY_WORDS = frozenset({"intern", "junior", "senior", "staff", "lead", "principal"})
 
 # A line is company boilerplate if it appears in postings for at least this
 # many distinct titles, and at least this share of the company's titles.
@@ -87,13 +89,17 @@ class DedupKey:
 
 def is_near_duplicate(a: DedupKey, b: DedupKey) -> bool:
     """Two postings of the same company are near-duplicates only if the titles
-    are plausibly the same role, the locations don't conflict, AND the bodies
-    (boilerplate removed, see `body_signature`) are highly similar.
+    are plausibly the same role at the same seniority, the locations don't
+    conflict, AND the bodies (boilerplate removed, see `body_signature`) are
+    highly similar.
 
     The title gate: two different roles at the same company can share most of
     their text through the company template. Stripping the template removes
     most of that; the title check guards what's left (a company with too few
     postings to learn its template from, or template lines that vary).
+
+    The seniority gate: companies reuse one text for every level of a role, so
+    "Senior X" and "X" differ in little but the title, yet are two openings.
 
     The location gate: the same title at the same company is commonly several
     distinct open reqs in different cities, worded almost identically, and
@@ -104,6 +110,8 @@ def is_near_duplicate(a: DedupKey, b: DedupKey) -> bool:
     if a.signature is None or b.signature is None:
         return False
     if _title_similarity(a.title, b.title) < _TITLE_THRESHOLD:
+        return False
+    if _seniority(a.title) != _seniority(b.title):
         return False
     if locations_conflict(a.location, b.location):
         return False
@@ -116,6 +124,10 @@ def _lines(text: str) -> list[str]:
 
 def _normalize_title(title: str) -> str:
     return " ".join(_WORD_RE.findall(title.lower()))
+
+
+def _seniority(title: str) -> frozenset[str]:
+    return _SENIORITY_WORDS.intersection(_WORD_RE.findall(title.lower()))
 
 
 def _title_similarity(title_a: str, title_b: str) -> float:

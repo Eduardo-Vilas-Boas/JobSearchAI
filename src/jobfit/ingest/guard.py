@@ -93,6 +93,7 @@ class PromptInjection:
         self._attack_label = 1
 
     def scan(self, prompt: str) -> tuple[str, bool, float]:
+        assert self._tokenizer is not None
         chunks = self._tokenizer(
             prompt,
             truncation=True,

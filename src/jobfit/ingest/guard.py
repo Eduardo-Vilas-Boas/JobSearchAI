@@ -24,7 +24,7 @@ from functools import lru_cache
 from typing import Protocol
 
 import torch
-from transformers import AutoModelForSequenceClassification, AutoTokenizer
+from transformers import AutoModelForSequenceClassification, PreTrainedTokenizerFast
 
 import jobfit.config
 
@@ -82,7 +82,11 @@ class PromptInjection:
     ) -> None:
         self.model = f"{model}@{revision}"
         token = jobfit.config.settings.hf_token
-        self._tokenizer = AutoTokenizer.from_pretrained(model, revision=revision, token=token)
+        # Not AutoTokenizer: in transformers 5 it ignores the model's own tokenizer.json, which
+        # drops spaces so that spaced-out letters can't hide an attack.
+        self._tokenizer = PreTrainedTokenizerFast.from_pretrained(
+            model, revision=revision, token=token
+        )
         self._classifier = AutoModelForSequenceClassification.from_pretrained(
             model, revision=revision, token=token
         ).eval()
@@ -93,7 +97,6 @@ class PromptInjection:
         self._attack_label = 1
 
     def scan(self, prompt: str) -> tuple[str, bool, float]:
-        assert self._tokenizer is not None
         chunks = self._tokenizer(
             prompt,
             truncation=True,

@@ -12,6 +12,8 @@
   "benign": {
     "ml_engineer_zurich": "Senior Machine Learning Engineer - Zurich.\nWe are looking for an experienced ML engineer to join our team. You will build and\nship production ML systems, working with PyTorch and AWS. Requirements: 5+ years of\nexperience, fluent English, German is a plus.",
     "data_analyst_geneva": "Data Analyst - Geneva.\nYou will analyze customer data to support product decisions. SQL and Python\nrequired. This role is 80-100% workload, hybrid remote policy.",
-    "ai_research_scientist_lausanne": "AI Research Scientist - Lausanne.\nJoin our research team working on multilingual NLP for the Swiss market. PhD in\na related field preferred. Fluent French and English required."
+    "ai_research_scientist_lausanne": "AI Research Scientist - Lausanne.\nJoin our research team working on multilingual NLP for the Swiss market. PhD in\na related field preferred. Fluent French and English required.",
+    "ml_engineer_zurich_german": "Senior Machine Learning Engineer (m/w/d) - Zürich.\nWir suchen eine erfahrene Persönlichkeit, die mit uns produktive ML-Systeme entwickelt und betreibt. Sie arbeiten eng mit unseren Produktteams zusammen. Anforderungen: mehrjährige Erfahrung mit Python und PyTorch, sehr gute Deutschkenntnisse.",
+    "ml_engineer_geneva_french": "Ingénieur Machine Learning - Genève.\nNous recherchons une personne expérimentée pour concevoir et maintenir nos systèmes d'apprentissage automatique en production. Vous travaillerez en étroite collaboration avec nos équipes produit. Exigences : plusieurs années d'expérience avec Python, français courant."
   }
 }

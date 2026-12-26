@@ -89,6 +89,24 @@ def test_a_failing_company_does_not_stop_the_run(clean_db):
     assert [p.external_id for p in _stored()] == ["a1"]
 
 
+def test_a_posting_the_database_refuses_does_not_undo_the_others(clean_db):
+    """Acme's board lists a1 twice, and the database refuses the second copy.
+    Only that copy is left out, and reported: the first one, the rest of
+    Acme's board and the other companies are kept."""
+    initech = CompanyConfig(name="Initech", ats="greenhouse", board_token="initech")
+    boards = {
+        "globex": [raw_posting("g1", company="Globex", source="lever")],
+        "acme": [raw_posting("a1"), raw_posting("a1"), raw_posting("a2", title="Data Engineer")],
+        "initech": [raw_posting("i1", company="Initech")],
+    }
+
+    stats = _ingest([GLOBEX, ACME, initech], boards)
+
+    assert [p.external_id for p in _stored()] == ["a1", "a2", "g1", "i1"]
+    assert stats.stored == 4
+    assert [error.split(":")[0] for error in stats.errors] == ["Acme"]
+
+
 def test_guard_sees_anonymized_text_and_its_output_is_stored(clean_db):
     """The guard (and later the LLM) must only ever see redacted text, and
     the stored text is what the guard returned."""

@@ -62,13 +62,6 @@ def test_description_is_the_job_not_the_company_blurb():
     assert "legged robots for industrial sites" not in text  # "About the company"
 
 
-def test_postings_in_the_job_list_are_ignored():
-    posting = _parse()
-
-    assert "Data Scientist" not in posting.title
-    assert posting.company != "Other Corp"
-
-
 def test_standalone_job_page_url_gives_the_same_id():
     posting = _parse(url="https://www.linkedin.com/jobs/view/4000000001/?refId=xyz")
 

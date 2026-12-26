@@ -389,11 +389,16 @@ def test_the_same_places_listed_differently_are_a_duplicate(clean_db):
     assert _duplicate_of() == {"a1": None, "a2": "a1"}
 
 
-def test_the_same_role_in_different_cities_is_kept(clean_db):
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [("London", "Bochum"), ("Geneva, Barcelona", "Geneva")],
+    ids=["another city", "an extra city"],
+)
+def test_the_same_role_in_another_or_an_extra_city_is_kept(clean_db, first, second):
     boards = {
         "acme": [
-            _role_posting("a1", "backend", location="London"),
-            _role_posting("a2", "backend", location="Bochum"),
+            _role_posting("a1", "backend", location=first),
+            _role_posting("a2", "backend", location=second),
         ]
     }
 
@@ -446,19 +451,6 @@ def test_a_repost_at_the_same_seniority_is_a_duplicate(clean_db):
     _ingest([ACME], boards)
 
     assert _duplicate_of() == {"a1": None, "a2": "a1"}
-
-
-def test_the_same_role_in_overlapping_cities_is_kept(clean_db):
-    boards = {
-        "acme": [
-            _role_posting("a1", "backend", location="Geneva, Barcelona"),
-            _role_posting("a2", "backend", location="Geneva"),
-        ]
-    }
-
-    _ingest([ACME], boards)
-
-    assert _duplicate_of() == {"a1": None, "a2": None}
 
 
 def test_postings_without_a_location_are_only_compared_with_each_other(clean_db):

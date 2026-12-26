@@ -153,11 +153,12 @@ def extract_posting(
 
 def current_extraction(
     posting_id: uuid.UUID, text: str, *, model: str, prompt_version: str
-) -> dict | None:
-    """The stored extraction of this text by this model and prompt, if any."""
+) -> Extraction | None:
+    """The stored extraction of this text by this model and prompt, if any.
+    Other versions are ignored: they may not fit the current schema."""
     with get_session() as session:
         return session.scalars(
-            select(Extraction.data).where(
+            select(Extraction).where(
                 Extraction.posting_id == posting_id,
                 Extraction.model == model,
                 Extraction.prompt_version == prompt_version,

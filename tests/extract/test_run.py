@@ -108,9 +108,10 @@ def test_duplicates_are_not_extracted(clean_db):
     assert len(program.seen) == 1
 
 
-def test_rerun_skips_what_is_already_extracted(clean_db):
+def test_rerun_skips_what_is_already_extracted_with_same_prompt_version(clean_db):
     _store(_job("1", "ML Engineer"))
     _run(FakeProgram())
+    assert not _due("ML Engineer")
     again = FakeProgram()
     _run(again)
     assert again.seen == []
@@ -136,6 +137,7 @@ def test_posting_changed_by_a_reprocess_is_extracted_again(clean_db):
     with get_session() as session:
         session.scalars(select(Posting)).one().normalized_text = "Corrected"
         session.commit()
+    assert _due("ML Engineer")
     again = FakeProgram()
     _run(again)
     assert again.seen == ["Corrected"]
@@ -174,24 +176,10 @@ def test_annotated_posting_is_not_due(clean_db):
     assert not _due("ML Engineer", annotated={str(_id("ML Engineer"))})
 
 
-def test_posting_extracted_with_the_current_prompt_is_not_due(clean_db):
-    _store(_job("1", "ML Engineer"))
-    _run(FakeProgram(), prompt_version="v1")
-    assert not _due("ML Engineer", prompt_version="v1")
-
-
 def test_posting_extracted_with_an_older_prompt_is_due(clean_db):
     _store(_job("1", "ML Engineer"))
     _run(FakeProgram(), prompt_version="v1")
     assert _due("ML Engineer", prompt_version="v2")
-
-
-def test_posting_whose_text_changed_since_is_due(clean_db):
-    _store(_job("1", "ML Engineer"))
-    _run(FakeProgram())
-    with get_session() as session:
-        session.scalars(select(Posting)).one().normalized_text = "ML Engineer\nCorrected"
-    assert _due("ML Engineer")
 
 
 def test_nothing_is_due_when_the_annotations_cannot_be_read(clean_db):
@@ -288,7 +276,9 @@ def test_extracting_one_posting_again_replaces_its_result(clean_db):
         )
     [row] = _extractions()
     assert row.data["remote_policy"] == "remote"
-    assert current_extraction(posting_id, text, model="model-a", prompt_version="v1") == row.data
+    current = current_extraction(posting_id, text, model="model-a", prompt_version="v1")
+    assert current is not None
+    assert current.data == row.data
     assert current_extraction(posting_id, text, model="model-a", prompt_version="v2") is None
 
 

@@ -20,7 +20,7 @@ from jobfit.db.models import JobStatus
 from jobfit.db.session import get_session
 from jobfit.db.store import set_status
 from jobfit.extract.dataset import load_annotations
-from jobfit.extract.run import is_due
+from jobfit.extract.run import current_extraction, is_due
 from jobfit.extract.schema import JobExtraction
 from jobfit.ui.data import (
     SCANNER_NAMES,
@@ -30,7 +30,6 @@ from jobfit.ui.data import (
     load_job,
     load_postings,
     status_label,
-    stored_extraction,
 )
 from jobfit.ui.details import details_html
 
@@ -166,7 +165,7 @@ def _extraction() -> tuple[JobExtraction | None, str]:
             except Exception as error:  # shown; the worker will try again
                 st.warning(f"Extraction failed: {type(error).__name__}: {error}")
 
-    stored = stored_extraction(job.id, job.text, **version)
+    stored = current_extraction(job.id, job.text, **version)
     if stored is None:
         return None, "Not extracted yet."
     return (

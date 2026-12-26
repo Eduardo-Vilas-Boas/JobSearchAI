@@ -27,6 +27,7 @@ from jobfit.config import REPO_ROOT
 from jobfit.db.models import Company, Posting
 from jobfit.db.session import get_session
 from jobfit.extract.dataset import DATASET_NAME, assign_splits, save_annotation
+from jobfit.extract.run import current_extraction
 from jobfit.extract.schema import (
     EmploymentType,
     JobExtraction,
@@ -34,7 +35,7 @@ from jobfit.extract.schema import (
     RemotePolicy,
     SalaryPeriod,
 )
-from jobfit.ui.data import current_extractor, stored_extraction
+from jobfit.ui.data import current_extractor
 
 load_dotenv(REPO_ROOT / ".env")
 if not (os.environ.get("LANGFUSE_PUBLIC_KEY") and os.environ.get("LANGFUSE_SECRET_KEY")):
@@ -126,7 +127,7 @@ with get_session() as session:
         found = annotated[posting_id]["expected"]
     else:
         extractor = current_extractor()
-        stored = stored_extraction(
+        stored = current_extraction(
             posting.id,
             posting.normalized_text,
             model=extractor.model,

@@ -78,7 +78,8 @@ def load_postings() -> pd.DataFrame:
             record[name] = scanner_scores.get(name)
         records.append(record)
 
-    return pd.DataFrame.from_records(records, index="id")
+    # Without records there is no "id" column to use as the index.
+    return pd.DataFrame.from_records(records, index="id" if records else None)
 
 
 @dataclass(frozen=True)

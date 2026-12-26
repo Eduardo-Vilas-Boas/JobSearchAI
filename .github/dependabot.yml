@@ -7,6 +7,10 @@ updates:
     schedule:
       interval: weekly
     groups:
+      # What runs the guard's model, together and apart from the rest, major versions too: a
+      # new torch can need a new transformers. Listed first: the first matching group wins.
+      guard-model:
+        patterns: [torch, transformers]
       minor-and-patch:
         update-types: [minor, patch]
 

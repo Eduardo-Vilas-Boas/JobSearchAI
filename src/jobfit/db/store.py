@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import delete, select, update
-from sqlalchemy.orm import Session, defer
+from sqlalchemy.orm import Session
 
 from jobfit.db.models import Company, GuardResult, JobStatus, Posting, Source
 
@@ -46,12 +46,7 @@ def iter_canonical_postings(session: Session) -> list[Posting]:
     — without this, Postgres gives no row-order guarantee and the winner
     could differ between runs.
     """
-    query = (
-        select(Posting)
-        .options(defer(Posting.raw_payload))  # whole saved pages, about 6 MB each on LinkedIn
-        .where(Posting.is_duplicate_of.is_(None))
-        .order_by(Posting.first_seen)
-    )
+    query = select(Posting).where(Posting.is_duplicate_of.is_(None)).order_by(Posting.first_seen)
     return list(session.scalars(query))
 
 

@@ -86,7 +86,8 @@ class Posting(Base):
 
     is_duplicate_of: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("postings.id"))
 
-    raw_payload: Mapped[dict] = mapped_column(JSON)
+    # Whole saved pages, about 6 MB each on LinkedIn: loaded only when used.
+    raw_payload: Mapped[dict] = mapped_column(JSON, deferred=True)
     posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     first_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     # Updated by every ingest run that finds the posting on its board.

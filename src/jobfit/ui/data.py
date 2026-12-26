@@ -10,7 +10,6 @@ from urllib.parse import quote_plus
 import pandas as pd
 import streamlit as st
 from sqlalchemy import select
-from sqlalchemy.orm import defer
 
 from jobfit.db.models import Company, Extraction, GuardResult, Posting, Source
 from jobfit.db.session import get_session
@@ -37,7 +36,6 @@ def load_postings() -> pd.DataFrame:
     with get_session() as session:
         rows = session.execute(
             select(Posting, Company.name)
-            .options(defer(Posting.raw_payload))  # whole saved pages, about 6 MB each on LinkedIn
             .join(Company)
             # Status lives on the canonical posting; duplicates would only
             # repeat it.

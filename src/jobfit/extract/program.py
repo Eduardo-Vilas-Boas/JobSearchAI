@@ -32,9 +32,7 @@ class ExtractJob(dspy.Signature):
     """Extract the details of a job posting, in whatever language it is written.
 
     Use only what the posting states; leave anything it doesn't state at its
-    default. For every field you fill in, copy into `evidence` the exact words
-    from the posting that support it, one entry per place in the posting that
-    states it."""
+    default."""
 
     posting: str = dspy.InputField(desc="The posting's title and text.")
     extraction: JobExtraction = dspy.OutputField()
@@ -67,6 +65,7 @@ def load_program(model: str) -> dspy.Predict:
 def prompt_version(program: dspy.Predict) -> str:
     """Changes when the instructions, the examples in the prompt or the schema
     change. Stored with every extraction."""
+    assert program.signature is not None  # Predict always sets it
     content = json.dumps(
         [
             program.signature.instructions,

@@ -35,7 +35,7 @@ def _stored() -> list[Posting]:
     with get_session() as session:
         postings = session.scalars(select(Posting).order_by(Posting.external_id)).all()
         session.expunge_all()
-        return postings
+        return list(postings)
 
 
 def test_stores_every_fetched_posting(clean_db):
@@ -84,7 +84,8 @@ def test_a_failing_company_does_not_stop_the_run(clean_db):
 
     stats = _ingest([broken, ACME], boards)
 
-    assert len(stats.errors) == 1 and stats.errors[0].startswith("Broken")
+    assert len(stats.errors) == 1
+    assert stats.errors[0].startswith("Broken")
     assert [p.external_id for p in _stored()] == ["a1"]
 
 
@@ -104,7 +105,8 @@ def test_guard_sees_anonymized_text_and_its_output_is_stored(clean_db):
         fetchers={"greenhouse": FakeFetcher({"acme": [raw_posting("a1")]})},
     )
 
-    assert scanner.seen and all(t.startswith("[anonymized] ") for t in scanner.seen)
+    assert scanner.seen
+    assert all(t.startswith("[anonymized] ") for t in scanner.seen)
     assert all(p.normalized_text.startswith("[anonymized] ") for p in _stored())
 
 
@@ -174,7 +176,8 @@ def test_closing_leaves_the_status_alone(clean_db):
     _ingest([ACME], {"acme": []})
 
     (posting,) = _stored()
-    assert posting.closed_at is not None and posting.status == "interviewing"
+    assert posting.closed_at is not None
+    assert posting.status == "interviewing"
 
 
 def test_posting_back_on_its_board_is_reopened(clean_db):
@@ -318,7 +321,7 @@ def _templated_html(role: str) -> str:
 
 
 def _role_posting(external_id: str, role: str, **overrides):
-    fields = {"title": _ROLE_TITLES[role], "description_html": _templated_html(role)}
+    fields: dict = {"title": _ROLE_TITLES[role], "description_html": _templated_html(role)}
     return raw_posting(external_id, **(fields | overrides))
 
 
@@ -532,7 +535,8 @@ def test_a_captured_posting_is_guarded(clean_db):
     )
 
     (posting,) = _stored()
-    assert result.quarantined and posting.is_quarantined
+    assert result.quarantined
+    assert posting.is_quarantined
 
 
 def test_a_captured_posting_from_a_blocked_company_is_not_stored(clean_db):

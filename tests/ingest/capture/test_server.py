@@ -19,7 +19,7 @@ EXTENSION = {"Origin": "chrome-extension://abcdefghijklmnopabcdefghijklmnop"}
 
 
 @pytest.fixture
-def client(clean_db):  # pylint: disable=unused-argument
+def client(clean_db):
     app = create_app(guard=InjectionGuard([fake_scanner("Scanner")]), anonymizer=FakeAnonymizer())
     return TestClient(app)
 

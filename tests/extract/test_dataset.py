@@ -8,6 +8,8 @@ Postings of one company share a template, so a company is never in two splits.
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from collections import defaultdict
 
 import pytest
@@ -25,6 +27,13 @@ def client() -> FakeLangfuse:
     return FakeLangfuse()
 
 
+def test_importing_it_loads_no_dspy():
+    """So the app's pages that only read or save annotations load without DSPy. A fresh
+    process, since other tests have loaded DSPy into this one."""
+    check = "import sys, jobfit.extract.dataset; sys.exit('dspy' in sys.modules)"
+    subprocess.run([sys.executable, "-c", check], check=True)  # noqa: S603 (fixed command)
+
+
 def _extraction(**fields) -> JobExtraction:
     return JobExtraction.model_validate(fields)
 
@@ -34,7 +43,7 @@ def test_saved_annotation_loads_as_a_question_and_answer(client):
         remote_policy="hybrid",
         languages=[{"language": "German", "level": "plus"}],
         employment_type=["full_time", "part_time"],
-        min_years_experience=3,
+        hard_skills=["Python", "PyTorch"],
     )
     save_annotation(
         client, posting_id="p1", posting="We build ML.", extraction=expected, split="test"

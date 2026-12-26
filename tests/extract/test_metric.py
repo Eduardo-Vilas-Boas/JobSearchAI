@@ -25,10 +25,9 @@ def _score(expected: JobExtraction, predicted: JobExtraction) -> dspy.Prediction
 
 
 EXPECTED = {
-    "leadership": ["team_manager"],
-    "min_years_experience": 3,
     "employment_type": ["full_time", "part_time"],
-    "required_skills": ["Python", "PyTorch"],
+    "hard_skills": ["Python", "PyTorch"],
+    "soft_skills": ["Communication"],
     "languages": [{"language": "German", "level": "plus"}],
     "remote_policy": "hybrid",
 }
@@ -49,22 +48,17 @@ def test_wrong_value_costs_only_its_own_field():
     assert 0.0 < score.score < 1.0
 
 
-def test_total_is_the_plain_average_over_the_nine_fields():
-    predicted = _job(**EXPECTED | {"remote_policy": "onsite", "required_skills": ["Python", "SQL"]})
+def test_total_is_the_plain_average_over_the_seven_fields():
+    predicted = _job(**EXPECTED | {"remote_policy": "onsite", "hard_skills": ["Python", "SQL"]})
     score = _score(_job(**EXPECTED), predicted)
-    # remote_policy 0, required_skills 0.5, the other seven 1
-    assert score.score == pytest.approx(7.5 / 9)
+    # remote_policy 0, hard_skills 0.5, the other five 1
+    assert score.score == pytest.approx(5.5 / 7)
 
 
 def test_inventing_a_value_for_something_not_stated_is_wrong():
-    score = _score(_job(), _job(remote_policy="remote", min_years_experience=3))
+    score = _score(_job(), _job(remote_policy="remote", soft_skills=["Teamwork"]))
     assert score.objective_scores["remote_policy"] == 0.0
-    assert score.objective_scores["min_years_experience"] == 0.0
-
-
-def test_missing_that_a_job_is_a_manager_is_wrong():
-    predicted = _job(**EXPECTED | {"leadership": []})
-    assert _score(_job(**EXPECTED), predicted).objective_scores["leadership"] == 0.0
+    assert score.objective_scores["soft_skills"] == 0.0
 
 
 def test_employment_types_match_in_any_order():
@@ -94,14 +88,14 @@ def test_missing_one_of_two_employment_types_is_partly_right():
     ],
 )
 def test_skills_score_is_f1_over_normalized_skills(expected, predicted, expected_score):
-    score = _score(_job(required_skills=expected), _job(required_skills=predicted))
-    assert score.objective_scores["required_skills"] == pytest.approx(expected_score)
+    score = _score(_job(hard_skills=expected), _job(hard_skills=predicted))
+    assert score.objective_scores["hard_skills"] == pytest.approx(expected_score)
 
 
-def test_required_and_nice_to_have_skills_are_not_interchangeable():
-    score = _score(_job(required_skills=["Python"]), _job(nice_to_have_skills=["Python"]))
-    assert score.objective_scores["required_skills"] == 0.0
-    assert score.objective_scores["nice_to_have_skills"] == 0.0
+def test_hard_and_soft_skills_are_not_interchangeable():
+    score = _score(_job(hard_skills=["Teamwork"]), _job(soft_skills=["Teamwork"]))
+    assert score.objective_scores["hard_skills"] == 0.0
+    assert score.objective_scores["soft_skills"] == 0.0
 
 
 def test_language_required_instead_of_a_plus_is_wrong():
@@ -110,15 +104,9 @@ def test_language_required_instead_of_a_plus_is_wrong():
     assert score.objective_scores["languages"] == 0.0
 
 
-def test_evidence_quotes_are_not_scored():
-    """Two people can quote different, equally good sentences."""
-    predicted = _job(**EXPECTED, evidence={"remote_policy": ["Two days in the office"]})
-    assert _score(_job(**EXPECTED), predicted).score == 1.0
-
-
 def test_feedback_names_the_wrong_field_with_both_values():
     feedback = _score(_job(**EXPECTED), _job(**EXPECTED | {"remote_policy": "onsite"})).feedback
     assert "remote_policy" in feedback
     assert "onsite" in feedback
     assert "hybrid" in feedback
-    assert "required_skills" not in feedback  # they were right
+    assert "hard_skills" not in feedback  # they were right

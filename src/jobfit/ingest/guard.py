@@ -18,6 +18,7 @@ so guard_results always has every check's score for the review page.
 from __future__ import annotations
 
 import unicodedata
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Protocol
@@ -35,7 +36,8 @@ class Scanner(Protocol):
     `model` is the exact model behind the check, stored with each result so
     verdicts from an older one can be found; None for a check without a model."""
 
-    model: str | None
+    @property
+    def model(self) -> str | None: ...
 
     def scan(self, prompt: str) -> tuple[str, bool, float]: ...
 
@@ -72,6 +74,7 @@ class PromptInjection:
     own top label is the attack label (its default decision, no threshold)."""
 
     _MAX_TOKENS = 512
+    _ATTACK_THRESHOLD = 0.5  # the model's own top label for two classes
     _OVERLAP_TOKENS = 64  # so an attack split across a chunk border is still seen whole
 
     def __init__(
@@ -103,10 +106,10 @@ class PromptInjection:
         with torch.no_grad():
             logits = self._classifier(**chunks).logits
         attack_probability = logits.softmax(dim=-1)[:, self._attack_label].max().item()
-        return prompt, attack_probability <= 0.5, attack_probability
+        return prompt, attack_probability <= self._ATTACK_THRESHOLD, attack_probability
 
 
-def default_scanners() -> list[Scanner]:
+def default_scanners() -> Sequence[Scanner]:
     """The production checks, in order: hidden characters are stripped
     before the classifier reads the text."""
     return [InvisibleText(), PromptInjection()]
@@ -135,7 +138,7 @@ class InjectionGuard:
     (`jobfit.ingest.anonymize`), so the guard only ever sees redacted text.
     """
 
-    def __init__(self, scanners: list[Scanner] | None = None) -> None:
+    def __init__(self, scanners: Sequence[Scanner] | None = None) -> None:
         """`scanners` overrides the default checks, for unit tests that check
         the guard's own logic with fake scanners, without loading any models."""
         self._scanners = scanners if scanners is not None else default_scanners()

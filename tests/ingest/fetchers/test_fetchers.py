@@ -69,4 +69,5 @@ def test_lever_description_keeps_every_section_in_page_order():
         "Placeholder closing section.",
     ]
     positions = [first.description_html.find(section) for section in sections]
-    assert -1 not in positions and positions == sorted(positions)
+    assert -1 not in positions
+    assert positions == sorted(positions)

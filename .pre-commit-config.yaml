@@ -1,10 +1,26 @@
 # Runs before every `git commit`; the commit is aborted if any hook fails.
 # One-time setup per clone: `uv run pre-commit install`.
-# The tests need the local Postgres running (`docker compose up -d`).
+# The test hook starts the local Postgres itself; Docker must be running.
 # Skip in an emergency with `git commit --no-verify`.
 repos:
+  # Blocks API keys and tokens in the staged diff: the repo is public. For a false alarm,
+  # end the line with a `gitleaks:allow` comment.
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
   - repo: local
     hooks:
+      # Keeps commits reviewable. Generated files and the development log don't count.
+      - id: diff-size
+        name: staged diff under 400 changed lines
+        entry: >-
+          bash -c 'n=$(git diff --cached --numstat -- . ":!uv.lock" ":!docs/" ":!alembic/versions/"
+          | awk "{s+=\$1+\$2} END {print s+0}");
+          [ "$n" -le 400 ] || { echo "$n changed lines: split the commit (CLAUDE.md, Rules)"; exit 1; }'
+        language: system
+        pass_filenames: false
+        always_run: true
       - id: ruff-check
         name: ruff check
         entry: uv run ruff check --force-exclude
@@ -15,9 +31,30 @@ repos:
         entry: uv run ruff format --check --force-exclude
         language: system
         types: [python]
+      # The whole repo, not just staged files: a changed signature can break other files.
+      - id: ty
+        name: ty check
+        entry: uv run ty check
+        language: system
+        types: [python]
+        pass_filenames: false
+      # Layer rules, in [tool.importlinter] in pyproject.toml.
+      - id: lint-imports
+        name: import layers
+        entry: uv run lint-imports
+        language: system
+        types: [python]
+        pass_filenames: false
+      # Imports against pyproject.toml's dependencies, in [tool.deptry] there.
+      - id: deptry
+        name: declared dependencies
+        entry: uv run deptry src
+        language: system
+        files: \.py$|^pyproject\.toml$
+        pass_filenames: false
       - id: pytest
         name: pytest (full suite, live tests excluded)
-        entry: uv run pytest -q
+        entry: bash -c 'docker compose up -d --wait postgres && uv run pytest'
         language: system
         pass_filenames: false
         always_run: true

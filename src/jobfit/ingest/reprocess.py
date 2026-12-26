@@ -68,19 +68,29 @@ class BadParse(ValueError):
     """The payload was read, but not into a usable version of this posting."""
 
 
-def reprocess(
-    guard: InjectionGuard | None = None,
-    anonymizer: Anonymizer | None = None,
-    company: str | None = None,
-    only_stale: bool = False,
-    dry_run: bool = False,
-    blocked_companies: Collection[str] = (),
-) -> ReprocessStats:
-    """Reprocesses stored postings, closed ones included, oldest first.
+@dataclass(frozen=True)
+class Scope:
+    """Which stored postings to reprocess; by default, all of them.
 
     `company` limits it to one company, by its stored name. `only_stale`
     limits it to postings judged by other checks or models than the current
-    guard's. `dry_run` reports what would change and writes nothing.
+    guard's.
+    """
+
+    company: str | None = None
+    only_stale: bool = False
+
+
+def reprocess(
+    scope: Scope = Scope(),
+    guard: InjectionGuard | None = None,
+    anonymizer: Anonymizer | None = None,
+    dry_run: bool = False,
+    blocked_companies: Collection[str] = (),
+) -> ReprocessStats:
+    """Reprocesses the postings in `scope`, closed ones included, oldest first.
+
+    `dry_run` reports what would change and writes nothing.
 
     Each posting is saved on its own: one that fails is reported, keeps its
     old result, and doesn't stop the rest.
@@ -91,7 +101,7 @@ def reprocess(
     stats = ReprocessStats()
 
     with get_session() as session:
-        posting_ids = _select_postings(session, company, guard if only_stale else None)
+        posting_ids = _select_postings(session, scope, guard)
 
     for posting_id in posting_ids:
         with get_session() as session:
@@ -106,24 +116,31 @@ def reprocess(
             stats.blocked.append(ref)
         try:
             with get_session() as session:
-                _reprocess_posting(session, posting_id, ref, guard, anonymizer, dry_run, stats)
-        except Exception as exc:  # noqa: BLE001 - one bad posting shouldn't stop the run
+                change = _reprocess_posting(session, posting_id, guard, anonymizer, dry_run)
+        except Exception as exc:  # one bad posting shouldn't stop the run
             stats.errors.append(f"{ref}: {type(exc).__name__}: {exc}")
+            continue
+        # Counted once the session has committed, so a failed save isn't counted as done.
+        stats.processed += 1
+        if change.newly_quarantined:
+            stats.newly_quarantined.append(ref)
+        if change.newly_released:
+            stats.newly_released.append(ref)
+        if change.text_changed:
+            stats.text_changed.append(ref)
 
     return stats
 
 
-def _select_postings(
-    session: Session, company: str | None, stale_for: InjectionGuard | None
-) -> list[uuid.UUID]:
+def _select_postings(session: Session, scope: Scope, guard: InjectionGuard) -> list[uuid.UUID]:
     query = select(Posting.id).order_by(Posting.first_seen, Posting.id)
-    if company is not None:
-        company_id = session.scalar(select(Company.id).where(Company.name == company))
+    if scope.company is not None:
+        company_id = session.scalar(select(Company.id).where(Company.name == scope.company))
         if company_id is None:
-            raise ValueError(f"no stored company named {company!r}")
+            raise ValueError(f"no stored company named {scope.company!r}")
         query = query.where(Posting.company_id == company_id)
     posting_ids = list(session.scalars(query))
-    if stale_for is None:
+    if not scope.only_stale:
         return posting_ids
 
     judged_by: dict[uuid.UUID, dict[str, str | None]] = defaultdict(dict)
@@ -131,25 +148,33 @@ def _select_postings(
         select(GuardResult.posting_id, GuardResult.scanner, GuardResult.model)
     ):
         judged_by[posting_id][scanner] = model
-    return [i for i in posting_ids if judged_by[i] != stale_for.models]
+    return [i for i in posting_ids if judged_by[i] != guard.models]
+
+
+@dataclass(frozen=True)
+class _Change:
+    newly_quarantined: bool
+    newly_released: bool
+    text_changed: bool
 
 
 def _reprocess_posting(
     session: Session,
     posting_id: uuid.UUID,
-    ref: PostingRef,
     guard: InjectionGuard,
     anonymizer: Anonymizer,
     dry_run: bool,
-    stats: ReprocessStats,
-) -> None:
+) -> _Change:
     posting = session.get_one(Posting, posting_id)
     raw = _parse(posting)
     result = clean_and_guard(raw, anonymizer, guard)
 
     text = result.sanitized_text
-    was_quarantined = posting.is_quarantined
-    text_changed = posting.normalized_text != text
+    change = _Change(
+        newly_quarantined=result.quarantined and not posting.is_quarantined,
+        newly_released=posting.is_quarantined and not result.quarantined,
+        text_changed=posting.normalized_text != text,
+    )
     if not dry_run:
         posting.title = raw.title
         posting.location_raw = raw.location
@@ -157,18 +182,10 @@ def _reprocess_posting(
         posting.posted_at = raw.posted_at
         posting.language = detect_language(text)
         posting.normalized_text = text
-        posting.content_hash = content_hash(raw.title, ref.company, raw.location)
+        posting.content_hash = content_hash(raw.title, posting.company.name, raw.location)
         posting.is_quarantined = result.quarantined
         set_guard_results(session, posting.id, result.results)
-        session.commit()  # before counting, so a failed save isn't counted as done
-
-    stats.processed += 1
-    if result.quarantined and not was_quarantined:
-        stats.newly_quarantined.append(ref)
-    if was_quarantined and not result.quarantined:
-        stats.newly_released.append(ref)
-    if text_changed:
-        stats.text_changed.append(ref)
+    return change
 
 
 def _parse(posting: Posting) -> RawPosting:
@@ -208,8 +225,7 @@ def main() -> None:
 
     try:
         stats = reprocess(
-            company=args.company,
-            only_stale=args.stale,
+            Scope(company=args.company, only_stale=args.stale),
             dry_run=args.dry_run,
             blocked_companies=load_blocked_companies(),
         )

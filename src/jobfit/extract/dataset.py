@@ -52,8 +52,7 @@ def save_annotation(
     split: Split,
 ) -> None:
     """`client` is a langfuse.Langfuse. Annotating a posting again replaces
-    its annotation. The evidence is saved too, for the job page; scoring
-    ignores it."""
+    its annotation."""
     client.create_dataset(name=DATASET_NAME)  # does nothing if it exists
     client.create_dataset_item(
         dataset_name=DATASET_NAME,

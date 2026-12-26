@@ -5,6 +5,7 @@ import math
 import re
 from collections import Counter
 from collections.abc import Iterable
+from dataclasses import dataclass
 
 from datasketch import MinHash
 
@@ -75,14 +76,16 @@ def body_signature(text: str, boilerplate: frozenset[str]) -> MinHash | None:
     return minhash
 
 
-def is_near_duplicate(
-    title_a: str,
-    signature_a: MinHash | None,
-    title_b: str,
-    signature_b: MinHash | None,
-    location_a: str | None = None,
-    location_b: str | None = None,
-) -> bool:
+@dataclass(frozen=True)
+class DedupKey:
+    """What a posting is compared by. `signature` comes from `body_signature`."""
+
+    title: str
+    location: str | None
+    signature: MinHash | None
+
+
+def is_near_duplicate(a: DedupKey, b: DedupKey) -> bool:
     """Two postings of the same company are near-duplicates only if the titles
     are plausibly the same role, the locations don't conflict, AND the bodies
     (boilerplate removed, see `body_signature`) are highly similar.
@@ -98,13 +101,13 @@ def is_near_duplicate(
     `locations.locations_conflict`): the same set of places, however written
     ("Geneva, Barcelona", "Barcelona; Genève"), or they're different jobs.
     """
-    if signature_a is None or signature_b is None:
+    if a.signature is None or b.signature is None:
         return False
-    if _title_similarity(title_a, title_b) < _TITLE_THRESHOLD:
+    if _title_similarity(a.title, b.title) < _TITLE_THRESHOLD:
         return False
-    if locations_conflict(location_a, location_b):
+    if locations_conflict(a.location, b.location):
         return False
-    return signature_a.jaccard(signature_b) >= _BODY_THRESHOLD
+    return a.signature.jaccard(b.signature) >= _BODY_THRESHOLD
 
 
 def _lines(text: str) -> list[str]:

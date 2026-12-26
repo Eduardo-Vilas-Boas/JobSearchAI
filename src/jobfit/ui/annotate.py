@@ -4,9 +4,9 @@ dataset (see jobfit.extract.dataset).
 
 The form starts from the posting's annotation if it has one, otherwise from
 the current model and prompt's extraction of its current text (other
-versions are ignored), for the annotator to correct. That includes the
-evidence quotes, one per line, which are saved with the annotation for the
-job page to highlight. No model is called here."""
+versions are ignored), for the annotator to correct. A field the annotator
+changed shows its start value above it ("Previous:"). No model is called
+here."""
 
 from __future__ import annotations
 
@@ -28,16 +28,13 @@ from jobfit.db.models import Company, Posting
 from jobfit.db.session import get_session
 from jobfit.extract.dataset import DATASET_NAME, assign_splits, save_annotation
 from jobfit.extract.schema import (
-    FIELDS,
     EmploymentType,
     JobExtraction,
     LanguageLevel,
-    Leadership,
     RemotePolicy,
     SalaryPeriod,
 )
 from jobfit.ui.data import current_extractor, stored_extraction
-from jobfit.ui.details import LABELS
 
 load_dotenv(REPO_ROOT / ".env")
 if not (os.environ.get("LANGFUSE_PUBLIC_KEY") and os.environ.get("LANGFUSE_SECRET_KEY")):
@@ -78,7 +75,7 @@ def _postings() -> dict[str, str]:
 def _open_next() -> None:
     waiting = [posting_id for posting_id in companies if posting_id not in annotated]
     if waiting:
-        st.query_params["id"] = random.choice(waiting)
+        st.query_params["id"] = random.choice(waiting)  # noqa: S311 (picks a posting, not a secret)
     else:
         st.toast("Every posting is annotated.")
 
@@ -123,6 +120,7 @@ if posting_id in annotated:
 
 with get_session() as session:
     posting = session.get(Posting, uuid.UUID(posting_id))
+    assert posting is not None  # checked against the stored postings above
     title, text = posting.title, posting.normalized_text
     if posting_id in annotated:
         found = annotated[posting_id]["expected"]
@@ -151,49 +149,72 @@ with text_column:
     # Escaped, so nothing in a posting is rendered as markup.
     st.html(f'<div style="white-space: pre-wrap; line-height: 1.6">{html.escape(text)}</div>')
 
-# The posting id in every key gives each posting its own form.
-with form_column, st.form(f"annotation-{posting_id}"):
 
-    def key(name: str) -> str:
-        return f"{name}-{posting_id}"
+def key(name: str) -> str:
+    """The posting id in every key gives each posting its own form."""
+    return f"{name}-{posting_id}"
 
-    leadership = st.multiselect(
-        "Leadership (empty for an individual contributor)",
-        Leadership.__args__,
-        default=start.leadership,
-        help=_help("leadership"),
-        key=key("leadership"),
-    )
-    years = st.number_input(
-        "Minimum years of experience",
-        min_value=0,
-        value=start.min_years_experience,
-        step=1,
-        help=_help("min_years_experience"),
-        key=key("years"),
-    )
+
+def _field(label: str, help: str | None = None):
+    """The field's label, and below it a slot for its previous value, filled
+    by `_changed` once the widget's current value is known."""
+    st.markdown(f"**{label}**", help=help)
+    return st.container()
+
+
+def _changed(slot, previous: object, current: object, shown: str) -> None:
+    """Shows the start value above the widget if the annotator changed it.
+    Nothing to show on a blank form: there was no previous value."""
+    if found is not None and current != previous:
+        with slot:
+            # Escaped: the start values come from the posting's text.
+            st.html(f'<div style="opacity: 0.6">Previous: {html.escape(shown)}</div>')
+            st.markdown("Current:")
+
+
+def _list(values: list) -> str:
+    return ", ".join(str(value) for value in values) or "(empty)"
+
+
+def _value(value: object) -> str:
+    return "(empty)" if value is None or value == "" else str(value)
+
+
+# Not an st.form: a form only reruns on Save, so it couldn't show which fields
+# were changed.
+with form_column:
+    slot = _field("Employment type", _help("employment_type"))
     employment = st.multiselect(
         "Employment type",
         EmploymentType.__args__,
         default=start.employment_type,
-        help=_help("employment_type"),
+        label_visibility="collapsed",
         key=key("employment"),
     )
-    required = st.text_area(
-        "Required skills, one per line",
-        "\n".join(start.required_skills),
-        help=_help("required_skills"),
-        key=key("required"),
+    _changed(slot, sorted(start.employment_type), sorted(employment), _list(start.employment_type))
+
+    slot = _field("Hard skills, most important first, one per line", _help("hard_skills"))
+    hard = st.text_area(
+        "Hard skills",
+        "\n".join(start.hard_skills),
+        label_visibility="collapsed",
+        key=key("hard"),
     )
-    nice = st.text_area(
-        "Nice-to-have skills, one per line",
-        "\n".join(start.nice_to_have_skills),
-        help=_help("nice_to_have_skills"),
-        key=key("nice"),
+    _changed(slot, start.hard_skills, _lines(hard), _list(start.hard_skills))
+
+    slot = _field("Soft skills, most important first, one per line", _help("soft_skills"))
+    soft = st.text_area(
+        "Soft skills",
+        "\n".join(start.soft_skills),
+        label_visibility="collapsed",
+        key=key("soft"),
     )
-    st.caption("Languages", help=_help("languages"))
+    _changed(slot, start.soft_skills, _lines(soft), _list(start.soft_skills))
+
+    start_languages = [item.model_dump() for item in start.languages]
+    slot = _field("Languages", _help("languages"))
     languages = st.data_editor(
-        _table([item.model_dump() for item in start.languages], "language", "level"),
+        _table(start_languages, "language", "level"),
         column_config={
             "language": st.column_config.TextColumn(required=True),
             "level": st.column_config.SelectboxColumn(
@@ -204,17 +225,29 @@ with form_column, st.form(f"annotation-{posting_id}"):
         hide_index=True,
         key=key("languages"),
     )
+    _changed(
+        slot,
+        start_languages,
+        _rows(languages),
+        _list([f"{item.language} ({item.level})" for item in start.languages]),
+    )
+
+    # Blank when there is nothing to start from: "not_stated" must be chosen.
+    start_remote = start.remote_policy if found else None
+    slot = _field("Remote policy", _help("remote_policy"))
     remote = st.selectbox(
         "Remote policy",
         RemotePolicy.__args__,
-        # Blank when there is nothing to start from: "not_stated" must be chosen.
-        index=_index(RemotePolicy.__args__, start.remote_policy if found else None),
-        help=_help("remote_policy"),
+        index=_index(RemotePolicy.__args__, start_remote),
+        label_visibility="collapsed",
         key=key("remote"),
     )
-    st.caption("Locations", help=_help("locations"))
+    _changed(slot, start_remote, remote, _value(start_remote))
+
+    start_locations = [item.model_dump() for item in start.locations]
+    slot = _field("Locations", _help("locations"))
     locations = st.data_editor(
-        _table([item.model_dump() for item in start.locations], "city", "country"),
+        _table(start_locations, "city", "country"),
         column_config={
             "city": st.column_config.TextColumn(),
             "country": st.column_config.TextColumn(),
@@ -223,36 +256,52 @@ with form_column, st.form(f"annotation-{posting_id}"):
         hide_index=True,
         key=key("locations"),
     )
-    st.caption("Salary", help=_help("salary"))
+    _changed(
+        slot,
+        start_locations,
+        _rows(locations),
+        _list([", ".join(filter(None, (item.city, item.country))) for item in start.locations]),
+    )
+
+    st.markdown("**Salary**", help=_help("salary"))
+    start_min = start_salary and start_salary.min
+    slot = _field("From")
     salary_min = st.number_input(
-        "From", min_value=0.0, value=start_salary and start_salary.min, key=key("salary_min")
+        "From",
+        min_value=0.0,
+        value=start_min,
+        label_visibility="collapsed",
+        key=key("salary_min"),
     )
+    _changed(slot, start_min, salary_min, _value(start_min))
+    start_max = start_salary and start_salary.max
+    slot = _field("To")
     salary_max = st.number_input(
-        "To", min_value=0.0, value=start_salary and start_salary.max, key=key("salary_max")
+        "To",
+        min_value=0.0,
+        value=start_max,
+        label_visibility="collapsed",
+        key=key("salary_max"),
     )
+    _changed(slot, start_max, salary_max, _value(start_max))
+    start_currency = start_salary.currency if start_salary else ""
+    slot = _field("Currency")
     currency = st.text_input(
-        "Currency", start_salary.currency if start_salary else "", key=key("currency")
+        "Currency", start_currency, label_visibility="collapsed", key=key("currency")
     )
+    _changed(slot, start_currency, currency.strip().upper(), _value(start_currency))
+    start_period = start_salary and start_salary.period
+    slot = _field("Per")
     period = st.selectbox(
         "Per",
         SalaryPeriod.__args__,
-        index=_index(SalaryPeriod.__args__, start_salary and start_salary.period),
+        index=_index(SalaryPeriod.__args__, start_period),
+        label_visibility="collapsed",
         key=key("period"),
     )
-    with st.expander("Evidence: the words in the text behind each field"):
-        st.caption(
-            "Copied exactly from the text, so the job page can highlight them. Several "
-            "quotes for one field go on separate lines. Empty if the text doesn't say."
-        )
-        evidence = {
-            name: st.text_area(
-                f"Evidence for {LABELS[name].lower()}",
-                "\n".join(getattr(start.evidence, name)),
-                key=key(f"evidence-{name}"),
-            )
-            for name in FIELDS
-        }
-    submitted = st.form_submit_button("Save", type="primary")
+    _changed(slot, start_period, period, _value(start_period))
+
+    submitted = st.button("Save", type="primary", key=key("save"))
 
 if submitted:
     if remote is None:
@@ -272,16 +321,13 @@ if submitted:
     try:
         extraction = JobExtraction.model_validate(
             {
-                "leadership": leadership,
-                "min_years_experience": years,
                 "employment_type": employment,
-                "required_skills": _lines(required),
-                "nice_to_have_skills": _lines(nice),
+                "hard_skills": _lines(hard),
+                "soft_skills": _lines(soft),
                 "languages": _rows(languages),
                 "remote_policy": remote,
                 "locations": _rows(locations),
                 "salary": salary,
-                "evidence": {name: _lines(quotes) for name, quotes in evidence.items()},
             }
         )
     except ValidationError as error:

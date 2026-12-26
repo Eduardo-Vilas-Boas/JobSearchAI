@@ -12,7 +12,10 @@ dist/
 .mypy_cache/
 .coverage
 .coverage.*
+coverage.json
+coverage.xml
 htmlcov/
+mutants/
 
 # Secrets and local config
 .env

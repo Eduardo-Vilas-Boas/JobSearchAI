@@ -19,6 +19,7 @@ recognizers don't need.
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Protocol
 
 from presidio_analyzer import EntityRecognizer, RecognizerResult
 from presidio_analyzer.predefined_recognizers import EmailRecognizer, PhoneRecognizer
@@ -30,7 +31,11 @@ from presidio_anonymizer import AnonymizerEngine
 PHONE_REGIONS = ("CH", "DE", "FR", "IT", "AT", "GB", "NL", "BE", "ES", "IE")
 
 
-class Anonymizer:
+class Anonymizer(Protocol):
+    def anonymize(self, text: str) -> str: ...
+
+
+class PresidioAnonymizer:
     def __init__(self) -> None:
         self._recognizers: list[EntityRecognizer] = [
             EmailRecognizer(),
@@ -41,11 +46,14 @@ class Anonymizer:
     def anonymize(self, text: str) -> str:
         results: list[RecognizerResult] = []
         for recognizer in self._recognizers:
-            results += recognizer.analyze(text, recognizer.supported_entities)
-        return self._anonymizer.anonymize(text=text, analyzer_results=results).text
+            # Presidio types nlp_artifacts as required; these pattern recognizers don't use it.
+            results += recognizer.analyze(text, recognizer.supported_entities)  # ty: ignore[missing-argument]
+        # The analyzer's and the anonymizer's RecognizerResult are two classes with the same
+        # fields; Presidio's own examples pass one as the other.
+        return self._anonymizer.anonymize(text=text, analyzer_results=results).text  # ty: ignore[invalid-argument-type]
 
 
 @lru_cache(maxsize=1)
 def get_anonymizer() -> Anonymizer:
     """One instance per process."""
-    return Anonymizer()
+    return PresidioAnonymizer()

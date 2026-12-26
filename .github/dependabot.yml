@@ -1,0 +1,25 @@
+# Weekly pull requests that update dependencies; CI runs on each, the user merges.
+# Minor and patch updates come grouped in one PR per ecosystem, major ones alone.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  # Dockerfile.ui: the Python base image and the uv binary copied into it.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly

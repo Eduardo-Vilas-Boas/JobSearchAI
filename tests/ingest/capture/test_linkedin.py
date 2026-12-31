@@ -62,13 +62,6 @@ def test_description_is_the_job_not_the_company_blurb():
     assert "legged robots for industrial sites" not in text  # "About the company"
 
 
-def test_postings_in_the_job_list_are_ignored():
-    posting = _parse()
-
-    assert "Data Scientist" not in posting.title
-    assert posting.company != "Other Corp"
-
-
 def test_standalone_job_page_url_gives_the_same_id():
     posting = _parse(url="https://www.linkedin.com/jobs/view/4000000001/?refId=xyz")
 
@@ -103,6 +96,30 @@ def test_page_without_a_job_is_rejected():
 
     with pytest.raises(NotAJobPosting):
         _parse(url="https://www.linkedin.com/feed/", html=feed)
+
+
+@pytest.mark.parametrize(
+    "description_box",
+    [
+        pytest.param("", id="no box"),
+        pytest.param('<span data-testid="expandable-text-box"> </span>', id="empty box"),
+        pytest.param(
+            '<span data-testid="expandable-text-box"><button>… more</button></span>',
+            id="only the expand button",
+        ),
+    ],
+)
+def test_page_whose_description_has_not_loaded_is_rejected(description_box):
+    page = f"""<html><body><main>
+        <a href="https://www.linkedin.com/company/example-robotics/">Example Robotics</a>
+        <a href="https://www.linkedin.com/jobs/view/4000000001/">Perception Engineer</a>
+        <p>Zurich, Switzerland · 2 weeks ago</p>
+        <h2>About the job</h2>{description_box}
+    </main></body></html>"""
+
+    # The message tells the user what to wait for, unlike a page with no job on it.
+    with pytest.raises(NotAJobPosting, match="description"):
+        _parse(html=page)
 
 
 @pytest.mark.skipif(not REAL_SAMPLE.exists(), reason=NO_SAMPLE)

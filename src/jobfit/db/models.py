@@ -34,16 +34,12 @@ class Company(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(unique=True)
 
-    postings: Mapped[list[Posting]] = relationship(back_populates="company")
-
 
 class Source(Base):
     __tablename__ = "sources"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(unique=True)  # e.g. "greenhouse", "lever"
-
-    postings: Mapped[list[Posting]] = relationship(back_populates="source")
 
 
 class IngestRun(Base):
@@ -67,10 +63,10 @@ class Posting(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
 
     source_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sources.id"))
-    source: Mapped[Source] = relationship(back_populates="postings")
+    source: Mapped[Source] = relationship()
 
     company_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("companies.id"))
-    company: Mapped[Company] = relationship(back_populates="postings")
+    company: Mapped[Company] = relationship()
 
     external_id: Mapped[str]
     title: Mapped[str]
@@ -86,7 +82,8 @@ class Posting(Base):
 
     is_duplicate_of: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("postings.id"))
 
-    raw_payload: Mapped[dict] = mapped_column(JSON)
+    # Whole saved pages, about 6 MB each on LinkedIn: loaded only when used.
+    raw_payload: Mapped[dict] = mapped_column(JSON, deferred=True)
     posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     first_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     # Updated by every ingest run that finds the posting on its board.
@@ -101,8 +98,6 @@ class Posting(Base):
 
     ingest_run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("ingest_runs.id"))
 
-    guard_results: Mapped[list[GuardResult]] = relationship(back_populates="posting")
-
 
 class GuardResult(Base):
     """One row per (posting, scanner) — lets the review page query/chart
@@ -113,7 +108,6 @@ class GuardResult(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
 
     posting_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("postings.id"))
-    posting: Mapped[Posting] = relationship(back_populates="guard_results")
 
     scanner: Mapped[str]  # e.g. "InvisibleText", "PromptInjection"
     score: Mapped[float]

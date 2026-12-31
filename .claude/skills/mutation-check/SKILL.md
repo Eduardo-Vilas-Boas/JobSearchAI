@@ -47,10 +47,14 @@ most code paths, so nearly every test passes it.
 ## 3. Bugs no test catches
 
 ```
-mutmut run "<dotted.module>.*"       # as imported, e.g. "shop.cart.*" for src/shop/cart.py
+mutmut run --max-children 1 "<dotted.module>.*"    # as imported, e.g. "shop.cart.*" for src/shop/cart.py
 mutmut results                       # survivors and timeouts only
 mutmut show <mutant name>            # the change, as a diff
 ```
+
+`--max-children 1`: tests that share a database would undo each other's data. Forks can also
+share an open connection, whose crashes count as caught bugs. If every mutant is reported caught,
+suspect that: rerun a few, each in a new process.
 
 mutmut copies the project to `mutants/` and runs the tests there. If it can't find the source
 or the tests miss a file, it needs settings in `pyproject.toml`; show the user before adding:

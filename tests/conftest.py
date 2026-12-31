@@ -1,4 +1,5 @@
 import os
+import sys
 
 import pytest
 from sqlalchemy import create_engine, make_url, text
@@ -77,3 +78,13 @@ def clean_db(test_database):
             )
     finally:
         engine.dispose()
+
+
+def _use_a_new_connection_in_forks() -> None:
+    """For `/mutation-check`: mutmut runs each deliberate bug in a fork. Sharing
+    this process's connection crashes tests, which it counts as caught bugs."""
+    if db_session := sys.modules.get("jobfit.db.session"):
+        db_session._engine.dispose(close=False)
+
+
+os.register_at_fork(after_in_child=_use_a_new_connection_in_forks)

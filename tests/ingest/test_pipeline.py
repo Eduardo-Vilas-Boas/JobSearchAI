@@ -6,6 +6,7 @@ with postings (store, quarantine, idempotency), not ATS response
 formats or model quality, which have their own tests.
 """
 
+import pytest
 from sqlalchemy import select
 
 from jobfit.config import CompanyConfig
@@ -87,6 +88,24 @@ def test_a_failing_company_does_not_stop_the_run(clean_db):
     assert len(stats.errors) == 1
     assert stats.errors[0].startswith("Broken")
     assert [p.external_id for p in _stored()] == ["a1"]
+
+
+def test_a_posting_the_database_refuses_does_not_undo_the_others(clean_db):
+    """Acme's board lists a1 twice, and the database refuses the second copy.
+    Only that copy is left out, and reported: the first one, the rest of
+    Acme's board and the other companies are kept."""
+    initech = CompanyConfig(name="Initech", ats="greenhouse", board_token="initech")
+    boards = {
+        "globex": [raw_posting("g1", company="Globex", source="lever")],
+        "acme": [raw_posting("a1"), raw_posting("a1"), raw_posting("a2", title="Data Engineer")],
+        "initech": [raw_posting("i1", company="Initech")],
+    }
+
+    stats = _ingest([GLOBEX, ACME, initech], boards)
+
+    assert [p.external_id for p in _stored()] == ["a1", "a2", "g1", "i1"]
+    assert stats.stored == 4
+    assert [error.split(":")[0] for error in stats.errors] == ["Acme"]
 
 
 def test_guard_sees_anonymized_text_and_its_output_is_stored(clean_db):
@@ -370,11 +389,16 @@ def test_the_same_places_listed_differently_are_a_duplicate(clean_db):
     assert _duplicate_of() == {"a1": None, "a2": "a1"}
 
 
-def test_the_same_role_in_different_cities_is_kept(clean_db):
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [("London", "Bochum"), ("Geneva, Barcelona", "Geneva")],
+    ids=["another city", "an extra city"],
+)
+def test_the_same_role_in_another_or_an_extra_city_is_kept(clean_db, first, second):
     boards = {
         "acme": [
-            _role_posting("a1", "backend", location="London"),
-            _role_posting("a2", "backend", location="Bochum"),
+            _role_posting("a1", "backend", location=first),
+            _role_posting("a2", "backend", location=second),
         ]
     }
 
@@ -391,17 +415,42 @@ def test_similar_roles_sharing_the_company_template_are_kept(clean_db):
     assert set(_duplicate_of().values()) == {None}
 
 
-def test_the_same_role_in_overlapping_cities_is_kept(clean_db):
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        *(("", level) for level in ("Junior", "Senior", "Staff", "Lead", "Principal", "Intern")),
+        ("Senior", ""),
+        ("Senior", "Staff"),
+    ],
+)
+def test_the_same_role_at_another_seniority_is_kept(clean_db, first, second):
+    """Companies reuse one text for every level, so only the title tells the
+    jobs apart. Each is a separate opening."""
+    title = _ROLE_TITLES["backend"]
     boards = {
         "acme": [
-            _role_posting("a1", "backend", location="Geneva, Barcelona"),
-            _role_posting("a2", "backend", location="Geneva"),
+            _role_posting("a1", "backend", title=f"{first} {title}".strip()),
+            _role_posting("a2", "backend", title=f"{second} {title}".strip()),
         ]
     }
 
     _ingest([ACME], boards)
 
     assert _duplicate_of() == {"a1": None, "a2": None}
+
+
+def test_a_repost_at_the_same_seniority_is_a_duplicate(clean_db):
+    """However the title writes it: capitals and word order don't matter."""
+    boards = {
+        "acme": [
+            _role_posting("a1", "backend", title="Senior Software Engineer - Backend"),
+            _role_posting("a2", "backend", title="Software Engineer, Backend (SENIOR)"),
+        ]
+    }
+
+    _ingest([ACME], boards)
+
+    assert _duplicate_of() == {"a1": None, "a2": "a1"}
 
 
 def test_postings_without_a_location_are_only_compared_with_each_other(clean_db):

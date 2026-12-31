@@ -16,10 +16,6 @@ companies:
     ats: greenhouse
     board_token: scandit
 
-  - name: Squirro
-    ats: greenhouse
-    board_token: squirro
-
   - name: DFINITY
     ats: greenhouse
     board_token: dfinity

@@ -48,6 +48,8 @@ network or the DB. Postings in any language are normal postings.
 
 ## Tests
 
+- Tests first (user): write them, show them failing, then stop. Implement only after the user
+  approves them; if not approved, refine them and stop again.
 - Test behaviour, not implementation or libraries, once, at the lowest level possible. Check
   first that no existing test covers it. Shared fakes go in `tests/fakes.py`.
 - Measure coverage with `--cov=src/jobfit`, not `--cov=jobfit`, which misses the Streamlit

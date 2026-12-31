@@ -1,8 +1,8 @@
 # Postings app
 
 A Streamlit app for one user, on this machine only (http://localhost:8501). `app.py` routes to
-the pages (register new ones there): `postings.py` (the table, no tests), `job.py`
-(`/job?id=`), `annotate.py` (`/annotate?id=`, needs the Langfuse keys).
+the pages (register new ones there): `postings.py` (the table; only its empty state is tested),
+`job.py` (`/job?id=`), `annotate.py` (`/annotate?id=`, needs the Langfuse keys).
 
 - `docker compose up -d` serves it; without Docker, `uv run streamlit run src/jobfit/ui/app.py`.
 - Code changes show on save, except in `jobfit.extract`: after changing it, run

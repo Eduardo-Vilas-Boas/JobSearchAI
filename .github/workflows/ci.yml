@@ -1,5 +1,5 @@
-# Lint and the test suite (live tests excluded) on every push and pull request,
-# the same checks as .pre-commit-config.yaml, from a clean machine.
+# On every pull request and push to main: the same checks as .pre-commit-config.yaml,
+# from a clean machine, plus the contract tests, which pre-commit leaves out.
 name: CI
 
 on:
@@ -92,6 +92,22 @@ jobs:
       - name: Changed lines are tested
         if: github.event_name == 'pull_request'
         run: uv run diff-cover coverage.xml -c pyproject.toml
+
+  # The live tests: do the real job boards still answer in the format the fetchers expect?
+  # A job of its own, so a board that is down doesn't hide the results of the other checks.
+  contract-tests:
+    name: Contract Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: Contract Tests
+        run: uv run pytest -m live
 
   # The app image (Dockerfile.ui) installs only the ui and extract groups. A package the
   # app imports but those groups lack would break the image only when it runs.

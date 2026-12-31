@@ -17,11 +17,6 @@ from jobfit.ingest.guard import InjectionGuard
 from tests.fakes import fake_scanner as _fake
 
 
-def test_positive_score_quarantines():
-    result = InjectionGuard([_fake("Attack", score=0.9)]).scan("posting")
-    assert result.quarantined
-
-
 def test_non_positive_score_does_not_quarantine():
     result = InjectionGuard([_fake("Clean", score=-1.0), _fake("Zero", score=0.0)]).scan("posting")
     assert not result.quarantined

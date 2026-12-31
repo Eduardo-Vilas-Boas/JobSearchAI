@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Literal
 
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from jobfit.config import CompanyConfig
@@ -106,7 +107,6 @@ CaptureStatus = Literal["stored", "already_stored", "blocked"]
 @dataclass(frozen=True)
 class CaptureResult:
     status: CaptureStatus
-    raw: RawPosting
     posting_id: uuid.UUID | None = None
     quarantined: bool = False
     duplicate_of: uuid.UUID | None = None
@@ -126,7 +126,7 @@ def ingest_capture(
     Capturing an already stored posting only refreshes its last_seen.
     """
     if company_key(raw.company) in {company_key(name) for name in blocked_companies}:
-        return CaptureResult(status="blocked", raw=raw)
+        return CaptureResult(status="blocked")
     guard = guard or get_guard()
     anonymizer = anonymizer or get_anonymizer()
     stats = RunStats(fetched=1)
@@ -139,11 +139,13 @@ def ingest_capture(
         company = get_or_create_company(session, raw.company)
         source = get_or_create_source(session, raw.source)
         run = _Run(session, ingest_run, iter_canonical_postings(session), guard, anonymizer, stats)
-        (posting,) = _store_postings(run, company, source, [raw])
+        stored = _store_postings(run, company, source, [raw])
+        if stats.errors:
+            raise RuntimeError(stats.errors[0])  # not saved, so the extension must not say it was
+        (posting,) = stored
         _finish_run(ingest_run, stats)
         return CaptureResult(
             status="stored" if stats.stored else "already_stored",
-            raw=raw,
             posting_id=posting.id,
             quarantined=posting.is_quarantined,
             duplicate_of=posting.is_duplicate_of,
@@ -191,7 +193,8 @@ def _store_postings(
 ) -> list[Posting]:
     """Stores one company's postings from one source, skipping those already
     stored. Returns the stored posting for each raw posting, in order: the
-    new row, or the one already stored."""
+    new row, or the one already stored. A posting the database refuses is
+    reported in the run's errors and left out."""
     # Every posting this run finds gets the same timestamp.
     now = run.record.started_at
     stored: dict[str, Posting] = {}
@@ -225,16 +228,9 @@ def _store_postings(
         hash_key = content_hash(raw.title, raw.company, raw.location)
 
         duplicate_of = _find_duplicate(hash_key, key, company_canonicals, keys)
-        if duplicate_of is not None:
-            run.stats.exact_duplicates += 1 if duplicate_of.content_hash == hash_key else 0
-            run.stats.near_duplicates += 1 if duplicate_of.content_hash != hash_key else 0
-
-        if guard_result.quarantined:
-            run.stats.quarantined += 1
-
         posting = Posting(
-            source=source,
-            company=company,
+            source_id=source.id,
+            company_id=company.id,
             external_id=raw.external_id,
             title=raw.title,
             location_raw=raw.location,
@@ -249,12 +245,25 @@ def _store_postings(
             last_seen=now,
             ingest_run_id=run.record.id,
         )
-        run.session.add(posting)
-        run.session.flush()
-
-        set_guard_results(run.session, posting.id, guard_result.results)
+        try:
+            # A savepoint: a refused posting is undone alone, not with the whole run.
+            with run.session.begin_nested():
+                run.session.add(posting)
+                run.session.flush()
+                set_guard_results(run.session, posting.id, guard_result.results)
+        except DBAPIError as exc:
+            # exc.orig: the database's own message, without the SQL and the posting's text.
+            run.stats.errors.append(
+                f"{company.name}: {raw.title} ({raw.external_id}) not stored: {exc.orig}"
+            )
+            continue
 
         run.stats.stored += 1
+        if guard_result.quarantined:
+            run.stats.quarantined += 1
+        if duplicate_of is not None:
+            run.stats.exact_duplicates += 1 if duplicate_of.content_hash == hash_key else 0
+            run.stats.near_duplicates += 1 if duplicate_of.content_hash != hash_key else 0
         stored[raw.external_id] = posting
 
         if duplicate_of is None:
@@ -262,7 +271,7 @@ def _store_postings(
             company_canonicals.append(posting)
             keys[posting.id] = key
 
-    return [stored[raw.external_id] for raw in raw_postings]
+    return [stored[raw.external_id] for raw in raw_postings if raw.external_id in stored]
 
 
 def clean_and_guard(

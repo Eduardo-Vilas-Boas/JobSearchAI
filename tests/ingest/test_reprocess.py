@@ -18,6 +18,7 @@ from pathlib import Path
 import httpx
 import pytest
 from sqlalchemy import select
+from sqlalchemy.orm import undefer
 
 from jobfit.config import CompanyConfig
 from jobfit.db.models import GuardResult, Posting
@@ -90,7 +91,8 @@ def _reprocess(guard=None, anonymizer=None, company=None, only_stale=False, **op
 
 def _stored() -> dict[str, Posting]:
     with get_session() as session:
-        postings = session.scalars(select(Posting)).all()
+        # raw_payload is compared after the session closes, so load it now
+        postings = session.scalars(select(Posting).options(undefer(Posting.raw_payload))).all()
         session.expunge_all()
     return {p.external_id: p for p in postings}
 
